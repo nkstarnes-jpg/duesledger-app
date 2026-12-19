@@ -81,7 +81,9 @@ export default async function ExportPage({
                 return (
                   <tr key={e.id}>
                     <td className="small">
-                      {new Date(e.generated_at).toLocaleString("en-US")}
+                      {new Date(e.generated_at).toLocaleString("en-US", {
+                        timeZoneName: "short",
+                      })}
                     </td>
                     <td>{e.scope.replace("_", " ")}</td>
                     <td className="small">
