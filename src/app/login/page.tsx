@@ -59,7 +59,7 @@ export default function LoginPage() {
   return (
     <div className="auth-wrap">
       <div className="card">
-        <h2>Log in</h2>
+        <h2>Board member sign in</h2>
         {error ? <div className="notice error">{error}</div> : null}
         <form onSubmit={onSubmit}>
           <label htmlFor="email">Email</label>
