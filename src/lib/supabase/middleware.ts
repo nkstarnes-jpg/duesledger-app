@@ -40,11 +40,14 @@ export async function updateSession(request: NextRequest) {
 
   // Public marketing/legal pages: the front page at /, plus /privacy and
   // /terms, must be readable without an account (the one-website rule —
-  // duesledger.com is the app itself).
+  // duesledger.com is the app itself). /sitemap.xml and /robots.txt are
+  // public too — crawlers fetch them anonymously.
   const isPublicPage =
     request.nextUrl.pathname === "/" ||
     request.nextUrl.pathname === "/privacy" ||
-    request.nextUrl.pathname === "/terms";
+    request.nextUrl.pathname === "/terms" ||
+    request.nextUrl.pathname === "/sitemap.xml" ||
+    request.nextUrl.pathname === "/robots.txt";
 
   if (!user && !isAuthPage && !isPublicPage) {
     const url = request.nextUrl.clone();
