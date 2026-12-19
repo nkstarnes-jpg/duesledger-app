@@ -56,7 +56,7 @@ export async function createProject(associationId: string, formData: FormData) {
   });
   if (error) back(associationId, error.message);
   revalidatePath(`/a/${associationId}/projects`);
-  revalidatePath(`/a/${associationId}/portal`);
+  revalidatePath(`/a/${associationId}/pay`);
   redirect(`/a/${associationId}/projects?notice=` + encodeURIComponent("Project added."));
 }
 
@@ -77,7 +77,7 @@ export async function updateProject(associationId: string, formData: FormData) {
     .eq("id", projectId);
   if (error) back(associationId, error.message);
   revalidatePath(`/a/${associationId}/projects`);
-  revalidatePath(`/a/${associationId}/portal`);
+  revalidatePath(`/a/${associationId}/pay`);
   redirect(`/a/${associationId}/projects?notice=` + encodeURIComponent("Project updated."));
 }
 
@@ -93,6 +93,6 @@ export async function deleteProject(associationId: string, formData: FormData) {
     .eq("id", projectId);
   if (error) back(associationId, error.message);
   revalidatePath(`/a/${associationId}/projects`);
-  revalidatePath(`/a/${associationId}/portal`);
+  revalidatePath(`/a/${associationId}/pay`);
   redirect(`/a/${associationId}/projects?notice=` + encodeURIComponent("Project removed."));
 }
