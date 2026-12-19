@@ -37,3 +37,28 @@ nothing leaves the machine.
 
 First proven 2026-12-18: 52/52 passed. Report:
 `~/workspace/proactivity/duesledger-db-proof-2026-12-18/db-proof-report.md`.
+
+`run-phase3.mjs` (`npm run test:phase3`) proves the Phase 3 rules the
+same way (fund transfers, reserve tracker, bank reconciliation, the
+balance-verification mirror, frozen packets, the append-only audit
+log). `run-phase4.mjs` (`npm run test:phase4`) proves Phase 4: the
+magic-link claim (a fixture user whose email matches an owner record
+gets linked + the owner membership; a stranger claims nothing), owner
+data isolation, document publishing (refused without the redaction
+attestation; owners see exactly the published documents), voting
+(cast, double-vote refused, another unit's ballot refused, totals
+hidden from owners until close, the delinquency filter), expenses
+landing in the correct fund with reversal restoring it exactly,
+check-vs-electronic allocation parity (identical fund postings,
+identical allocations, the check number on the record), and the
+close-association guards (wrong name refused, another association's
+board member refused, a hand-set closing flag deletes nothing, raw
+deletes still refused) plus the successful close (final export
+returned, every child row gone, tombstone visible only to the
+closer, safeguards still armed afterwards). First proven 2026-12-19:
+Phase 1 61/61, Phase 2 63/63, Phase 3 62/62, Phase 4 74/74. (The
+Phase 1–3 totals grew by exactly the three new migration-apply
+records when the Phase 4 migrations landed; every original check is
+unchanged and passing. The storage bucket + object policies are not
+exercised here — PGlite has no storage schema, and migration 14's
+guarded block skips them by design.)
