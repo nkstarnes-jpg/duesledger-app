@@ -22,6 +22,18 @@ function back(associationId: string, message: string): never {
   );
 }
 
+// Success leaves by redirect, like every other list-feeding action in
+// the app: the redirect forces a brand-new server render of the page,
+// so the history below always re-reads the books. (Returning in place
+// after revalidatePath left the just-rendered list on screen — the
+// Dec 19 shakedown watched a recorded expense missing until a manual
+// reload.)
+function done(associationId: string, message: string): never {
+  redirect(
+    `/a/${associationId}/expenses?notice=` + encodeURIComponent(message),
+  );
+}
+
 // Expenses are recorded through the record_expense RPC: it writes the
 // expense row and its ledger entry in one transaction, tagged to the
 // chosen fund. The entry is a normal ledger row — the funds' balances
@@ -60,6 +72,7 @@ export async function recordExpense(
 
   revalidatePath(`/a/${associationId}/expenses`);
   revalidatePath(`/a/${associationId}`);
+  done(associationId, "Expense recorded and posted to the ledger.");
 }
 
 // A wrong expense is never edited or deleted: reverse_expense posts the
@@ -83,4 +96,8 @@ export async function reverseExpense(
 
   revalidatePath(`/a/${associationId}/expenses`);
   revalidatePath(`/a/${associationId}`);
+  done(
+    associationId,
+    "Expense reversed — the offsetting entry is on the books.",
+  );
 }
