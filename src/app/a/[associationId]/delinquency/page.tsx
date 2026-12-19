@@ -1,0 +1,287 @@
+import { notFound } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+import { getBoardMembership } from "@/lib/associations";
+import { formatMoney, toNumber } from "@/lib/format";
+import type { ReminderDraft, Unit, UnitAgeing } from "@/lib/types";
+import {
+  applyLateFees,
+  createReminderDraft,
+  setReminderDraftStatus,
+  updateReminderDraft,
+} from "./actions";
+
+export default async function DelinquencyPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ associationId: string }>;
+  searchParams: Promise<{ error?: string; notice?: string }>;
+}) {
+  const { associationId } = await params;
+  const { error, notice } = await searchParams;
+
+  const board = await getBoardMembership(associationId);
+  if (!board) notFound();
+
+  const supabase = await createClient();
+
+  const { data: ageingData } = await supabase
+    .from("unit_ageing")
+    .select(
+      "association_id, unit_id, unit_label, total_balance, current_amount, days_1_30, days_31_60, days_61_90, days_over_90, total_outstanding, oldest_due_date",
+    )
+    .eq("association_id", associationId)
+    .order("days_over_90", { ascending: false })
+    .order("total_balance", { ascending: false });
+  const ageing = ((ageingData ?? []) as unknown as UnitAgeing[]).filter(
+    (a) => toNumber(a.total_balance) > 0 || toNumber(a.total_outstanding) > 0,
+  );
+
+  const totals = ageing.reduce(
+    (acc, a) => ({
+      current: acc.current + toNumber(a.current_amount),
+      d30: acc.d30 + toNumber(a.days_1_30),
+      d60: acc.d60 + toNumber(a.days_31_60),
+      d90: acc.d90 + toNumber(a.days_61_90),
+      over90: acc.over90 + toNumber(a.days_over_90),
+      outstanding: acc.outstanding + toNumber(a.total_outstanding),
+    }),
+    { current: 0, d30: 0, d60: 0, d90: 0, over90: 0, outstanding: 0 },
+  );
+
+  const { data: unitsData } = await supabase
+    .from("units")
+    .select("id, unit_label")
+    .eq("association_id", associationId)
+    .order("unit_label", { ascending: true });
+  const units = (unitsData ?? []) as Pick<Unit, "id" | "unit_label">[];
+  const unitLabel = new Map(units.map((u) => [u.id, u.unit_label]));
+
+  const { data: draftsData } = await supabase
+    .from("reminder_drafts")
+    .select(
+      "id, association_id, unit_id, owner_id, kind, subject, body, status, sent_at, created_at",
+    )
+    .eq("association_id", associationId)
+    .order("created_at", { ascending: false })
+    .limit(25);
+  const drafts = (draftsData ?? []) as unknown as ReminderDraft[];
+
+  const lateFeesBound = applyLateFees.bind(null, associationId);
+  const createDraftBound = createReminderDraft.bind(null, associationId);
+  const updateDraftBound = updateReminderDraft.bind(null, associationId);
+  const setStatusBound = setReminderDraftStatus.bind(null, associationId);
+
+  return (
+    <>
+      <h1>Delinquency</h1>
+      <p className="muted">
+        Who owes what, how old it is, and the gentle tools for following
+        up: late fees exactly as your schedule&rsquo;s rule sets them, and
+        reminder drafts you review and send yourself.
+      </p>
+      <div className="notice warn">
+        <strong>What DuesLedger will never do:</strong> it does not write
+        or send lien notices, collections letters, or anything that
+        threatens legal action, and it never files anything. Those steps
+        — if your board ever takes them — belong to the board and its
+        attorney, outside this app. Reminder drafts here are friendly
+        payment reminders with amounts and dates, nothing more.
+      </div>
+      {error ? <div className="notice error">{error}</div> : null}
+      {notice ? <div className="notice info">{notice}</div> : null}
+
+      <div className="card">
+        <h2>Ageing</h2>
+        {ageing.length === 0 ? (
+          <p className="muted">
+            Nobody owes anything right now. (Balances include late fees;
+            outstanding is unpaid charges only.)
+          </p>
+        ) : (
+          <table>
+            <thead>
+              <tr>
+                <th>Unit</th>
+                <th>Current</th>
+                <th>1–30 days</th>
+                <th>31–60</th>
+                <th>61–90</th>
+                <th>90+</th>
+                <th>Charges owed</th>
+                <th>Balance incl. fees</th>
+                <th>Oldest due</th>
+              </tr>
+            </thead>
+            <tbody>
+              {ageing.map((a) => (
+                <tr key={a.unit_id}>
+                  <td>{a.unit_label}</td>
+                  <td>{formatMoney(a.current_amount)}</td>
+                  <td>{formatMoney(a.days_1_30)}</td>
+                  <td>{formatMoney(a.days_31_60)}</td>
+                  <td>{formatMoney(a.days_61_90)}</td>
+                  <td>{formatMoney(a.days_over_90)}</td>
+                  <td>{formatMoney(a.total_outstanding)}</td>
+                  <td>{formatMoney(a.total_balance)}</td>
+                  <td className="small">{a.oldest_due_date ?? "—"}</td>
+                </tr>
+              ))}
+              <tr>
+                <td>
+                  <strong>Total</strong>
+                </td>
+                <td>
+                  <strong>{formatMoney(totals.current)}</strong>
+                </td>
+                <td>
+                  <strong>{formatMoney(totals.d30)}</strong>
+                </td>
+                <td>
+                  <strong>{formatMoney(totals.d60)}</strong>
+                </td>
+                <td>
+                  <strong>{formatMoney(totals.d90)}</strong>
+                </td>
+                <td>
+                  <strong>{formatMoney(totals.over90)}</strong>
+                </td>
+                <td>
+                  <strong>{formatMoney(totals.outstanding)}</strong>
+                </td>
+                <td></td>
+                <td></td>
+              </tr>
+            </tbody>
+          </table>
+        )}
+        <form action={lateFeesBound}>
+          <div className="btn-row">
+            <button className="btn" type="submit">
+              Apply late fees per the schedule rule
+            </button>
+          </div>
+          <p className="small muted">
+            Fees post to the operating fund and onto the unit&rsquo;s balance.
+            A charge can only ever receive one late fee, so running this
+            twice is safe.
+          </p>
+        </form>
+      </div>
+
+      <div className="card">
+        <h2>New reminder draft</h2>
+        <form action={createDraftBound}>
+          <label>
+            Unit
+            <select name="unit_id" required defaultValue="">
+              <option value="" disabled>
+                Pick a unit
+              </option>
+              {units.map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.unit_label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Kind
+            <select name="kind" defaultValue="payment_reminder">
+              <option value="payment_reminder">Payment reminder</option>
+              <option value="late_fee_notice">Late fee notice</option>
+            </select>
+          </label>
+          <div className="btn-row">
+            <button className="btn" type="submit">
+              Create draft
+            </button>
+          </div>
+          <p className="small muted">
+            The draft is written from the unit&rsquo;s real balance. You review
+            and edit it, send it from your own email, and mark it sent
+            here. Nothing is ever sent automatically.
+          </p>
+        </form>
+      </div>
+
+      <div className="card">
+        <h2>Reminder drafts</h2>
+        {drafts.length === 0 ? (
+          <p className="muted">No drafts yet.</p>
+        ) : (
+          drafts.map((d) => (
+            <div
+              key={d.id}
+              style={{
+                borderTop: "1px solid var(--line)",
+                padding: "0.75rem 0",
+              }}
+            >
+              <p style={{ margin: "0 0 0.25rem" }}>
+                <strong>{unitLabel.get(d.unit_id) ?? "Unit"}</strong>{" "}
+                <span className="badge">{d.kind.replace("_", " ")}</span>{" "}
+                <span className="badge">{d.status}</span>
+                <span className="small muted">
+                  {" "}
+                  · {new Date(d.created_at).toLocaleDateString("en-US")}
+                  {d.sent_at
+                    ? ` · sent ${new Date(d.sent_at).toLocaleDateString("en-US")}`
+                    : ""}
+                </span>
+              </p>
+              {d.status === "draft" ? (
+                <>
+                  <form action={updateDraftBound}>
+                    <input type="hidden" name="draft_id" value={d.id} />
+                    <label>
+                      Subject
+                      <input type="text" name="subject" defaultValue={d.subject} />
+                    </label>
+                    <label>
+                      Body
+                      <textarea name="body" rows={9} defaultValue={d.body} />
+                    </label>
+                    <div className="btn-row">
+                      <button className="btn secondary" type="submit">
+                        Save edits
+                      </button>
+                    </div>
+                  </form>
+                  <div className="btn-row">
+                    <form action={setStatusBound}>
+                      <input type="hidden" name="draft_id" value={d.id} />
+                      <input type="hidden" name="status" value="sent" />
+                      <button className="btn" type="submit">
+                        I sent it — mark sent
+                      </button>
+                    </form>
+                    <form action={setStatusBound}>
+                      <input type="hidden" name="draft_id" value={d.id} />
+                      <input type="hidden" name="status" value="discarded" />
+                      <button className="btn danger" type="submit">
+                        Discard
+                      </button>
+                    </form>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <p style={{ margin: "0.25rem 0" }}>
+                    <strong>{d.subject}</strong>
+                  </p>
+                  <pre
+                    className="small"
+                    style={{ whiteSpace: "pre-wrap", margin: 0 }}
+                  >
+                    {d.body}
+                  </pre>
+                </>
+              )}
+            </div>
+          ))
+        )}
+      </div>
+    </>
+  );
+}
