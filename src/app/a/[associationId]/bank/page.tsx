@@ -55,11 +55,17 @@ export default async function BankPage({
     .order("name", { ascending: true });
   const funds = (fundsData ?? []) as unknown as Fund[];
 
+  // The figure a bank statement is checked against is CASH
+  // (fund_cash_balances): money that actually arrived minus money
+  // that actually went out. Billed-but-uncollected dues are not in
+  // the bank, so they are not in this column either. The saved-balance
+  // cache and the verification run use the same cash rule (migration
+  // 24), so "agrees" means all three tell the same cash story.
   const { data: balancesData } = await supabase
-    .from("fund_balances")
+    .from("fund_cash_balances")
     .select("association_id, fund_id, fund_type, name, parent_fund_id, is_system, balance")
     .eq("association_id", associationId);
-  const ledgerByFund = new Map(
+  const cashByFund = new Map(
     ((balancesData ?? []) as unknown as FundBalance[]).map((b) => [
       b.fund_id,
       toNumber(b.balance),
@@ -182,17 +188,18 @@ export default async function BankPage({
       <div className="card">
         <h2>Balances: bank statement vs. the books</h2>
         <p className="muted small">
-          Balances are always derived from the immutable ledger. The
-          saved balance is a copy kept for speed. A verification run
-          works every fund out again from the ledger itself and flags
-          any saved balance that no longer matches. The ledger wins,
-          always.
+          Cash balances are always derived from the immutable ledger —
+          money that actually arrived minus money that actually went
+          out. The saved balance is a copy kept for speed. A
+          verification run works every fund out again from the ledger
+          itself and flags any saved balance that no longer matches.
+          The ledger wins, always.
         </p>
         <table>
           <thead>
             <tr>
               <th>Fund</th>
-              <th>Ledger balance</th>
+              <th>Cash balance</th>
               <th>Saved balance</th>
               <th>Last checked</th>
               <th></th>
@@ -200,15 +207,15 @@ export default async function BankPage({
           </thead>
           <tbody>
             {funds.map((f) => {
-              const ledger = ledgerByFund.get(f.id) ?? 0;
+              const cash = cashByFund.get(f.id) ?? 0;
               const cache = cacheByFund.get(f.id);
               const differs =
                 cache !== undefined &&
-                Math.abs(toNumber(cache.cached_balance) - ledger) > 0.001;
+                Math.abs(toNumber(cache.cached_balance) - cash) > 0.001;
               return (
                 <tr key={f.id} className={differs ? "row-error" : undefined}>
                   <td>{f.name}</td>
-                  <td>{formatMoney(ledger)}</td>
+                  <td>{formatMoney(cash)}</td>
                   <td>
                     {cache ? (
                       formatMoney(cache.cached_balance)
