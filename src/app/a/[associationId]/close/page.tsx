@@ -87,10 +87,10 @@ export default async function ClosePage({
         <div className="btn-row">
           <a
             className="btn"
-            href={`/a/${associationId}/close/export`}
+            href={`/a/${associationId}/export/download?scope=full`}
             download
           >
-            Download the final export (JSON)
+            Download the final export (ZIP)
           </a>
         </div>
       </div>
