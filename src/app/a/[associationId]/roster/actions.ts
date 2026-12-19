@@ -22,6 +22,15 @@ function back(associationId: string, message: string): never {
   );
 }
 
+// Success leaves by redirect, like the other list-feeding actions:
+// the redirect forces a fresh server render, so the roster on screen
+// is the roster as saved — never the pre-save list.
+function done(associationId: string, message: string): never {
+  redirect(
+    `/a/${associationId}/roster?notice=` + encodeURIComponent(message),
+  );
+}
+
 export async function addUnit(associationId: string, formData: FormData) {
   await requireBoard(associationId);
   const unitLabel = String(formData.get("unit_label") ?? "").trim();
@@ -38,6 +47,7 @@ export async function addUnit(associationId: string, formData: FormData) {
 
   revalidatePath(`/a/${associationId}/roster`);
   revalidatePath(`/a/${associationId}`);
+  done(associationId, `Unit ${unitLabel} added.`);
 }
 
 export async function addOwner(associationId: string, formData: FormData) {
@@ -78,6 +88,7 @@ export async function addOwner(associationId: string, formData: FormData) {
   if (error) back(associationId, error.message);
 
   revalidatePath(`/a/${associationId}/roster`);
+  done(associationId, `${displayName} is on the roster.`);
 }
 
 export async function updateOwner(associationId: string, formData: FormData) {
@@ -100,6 +111,7 @@ export async function updateOwner(associationId: string, formData: FormData) {
   if (error) back(associationId, error.message);
 
   revalidatePath(`/a/${associationId}/roster`);
+  done(associationId, "Owner updated.");
 }
 
 // Mark Check Received (Phase 4): the fast path for a paper check. The
@@ -201,6 +213,10 @@ export async function markCheckReceived(
   revalidatePath(`/a/${associationId}/roster`);
   revalidatePath(`/a/${associationId}/payments`);
   revalidatePath(`/a/${associationId}`);
+  done(
+    associationId,
+    "Check recorded and posted to the ledger — see Payments for the record.",
+  );
 }
 
 export async function endOwnership(
@@ -224,4 +240,5 @@ export async function endOwnership(
   if (error) back(associationId, error.message);
 
   revalidatePath(`/a/${associationId}/roster`);
+  done(associationId, "Ownership ended — the record stays in the history.");
 }
