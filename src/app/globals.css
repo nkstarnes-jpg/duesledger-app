@@ -686,6 +686,15 @@ ul.problem-list {
 }
 
 @media (max-width: 860px) {
+  /* On the static site this page was ported from, the hero photo sits
+     flush under the header. In the app it inherits the shared
+     .container top padding (1.5rem), which reads as a white band above
+     the photo on phones. Tighten just that gap, only on the landing
+     page, only on mobile — desktop keeps the standard page padding. */
+  .container:has(> .lp-hero) {
+    padding-top: 0.5rem;
+  }
+
   .lp-hero-inner,
   .lp-pricing-inner {
     grid-template-columns: 1fr;
