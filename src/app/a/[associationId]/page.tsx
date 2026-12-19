@@ -2,7 +2,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getBoardMembership } from "@/lib/associations";
-import { ensureCurrentPeriodCharges, periodLabel } from "@/lib/charges";
+import {
+  ensureCurrentPeriodCharges,
+  getChargeBalances,
+  periodLabel,
+} from "@/lib/charges";
 import { formatMoney, toNumber } from "@/lib/format";
 import type { FundBalance, ReserveStatus } from "@/lib/types";
 
@@ -40,8 +44,14 @@ export default async function DashboardPage({
     bank: stripeData?.stripe_onboarding_status === "active",
   };
 
+  // Fund figures on this page are CASH (fund_cash_balances): money
+  // that has actually arrived minus money that has actually gone out.
+  // What owners have been billed but have not paid yet is NOT in these
+  // numbers — it is the "Owed by owners" card below. The accrual book
+  // balance (fund_balances) lives in the export and the packet, where
+  // the books belong.
   const { data: funds } = await supabase
-    .from("fund_balances")
+    .from("fund_cash_balances")
     .select(
       "association_id, fund_id, fund_type, name, parent_fund_id, is_system, balance",
     )
@@ -98,8 +108,27 @@ export default async function DashboardPage({
     founding_board: boolean;
   } | null;
 
+  // Owed by owners: every charge's balance (amount + late fees −
+  // payments applied, the shared computation in lib/charges), summed
+  // over the charges that still owe something. This is the money that
+  // has been billed but has NOT arrived — kept out of the cash cards
+  // above and shown as its own number instead.
+  const { data: chargesData } = await supabase
+    .from("charges")
+    .select("id, amount")
+    .eq("association_id", associationId);
+  const allCharges = (chargesData ?? []) as unknown as {
+    id: string;
+    amount: number;
+  }[];
+  const chargeBalances = await getChargeBalances(supabase, allCharges);
+  const owedByOwners = allCharges.reduce(
+    (sum, c) => sum + Math.max(chargeBalances.get(c.id)?.balance ?? 0, 0),
+    0,
+  );
+
   // Money on its way in: payments the bank has not settled yet. The
-  // fund balances above only count settled money, so without this
+  // cash balances above only count settled money, so without this
   // line a treasurer can think a payment never happened.
   const { data: pendingPaymentsData } = await supabase
     .from("payments")
@@ -169,16 +198,17 @@ export default async function DashboardPage({
             {formatMoney(operating ? toNumber(operating.balance) : 0)}
           </div>
           <p className="muted small">
-            Day-to-day money: bills, lawn, insurance. Straight from the
-            ledger — it cannot be edited by hand.
+            Cash in the bank. Day-to-day money: bills, lawn, insurance.
+            Counted only once it has actually arrived — straight from
+            the ledger, it cannot be edited by hand.
           </p>
         </div>
         <div className="card fund-card">
           <div className="fund-label">Reserve fund</div>
           <div className="fund-balance">{formatMoney(reserveTotal)}</div>
           <p className="muted small">
-            The roof-and-repairs fund, kept legally separate from operating
-            money.
+            Cash in the bank. The roof-and-repairs fund, kept legally
+            separate from operating money.
             {reserveStatus?.study_id &&
             reserveStatus.percent_funded !== null &&
             reserveStatus.percent_funded !== undefined ? (
@@ -207,6 +237,23 @@ export default async function DashboardPage({
               href={`/a/${associationId}/reserves`}
             >
               Reserve tracker
+            </Link>
+          </div>
+        </div>
+        <div className="card fund-card">
+          <div className="fund-label">Owed by owners</div>
+          <div className="fund-balance">{formatMoney(owedByOwners)}</div>
+          <p className="muted small">
+            Still to collect. Dues and late fees owners have been billed
+            but have not paid yet — not counted in the cash above until
+            it arrives.
+          </p>
+          <div className="btn-row">
+            <Link
+              className="btn secondary"
+              href={`/a/${associationId}/delinquency`}
+            >
+              Who&rsquo;s behind
             </Link>
           </div>
         </div>
