@@ -372,7 +372,7 @@ export default async function YourAssociation({
                 ) : null}
                 <p className="small muted" style={{ marginTop: 0 }}>
                   {vote.status === "open"
-                    ? `Open${vote.closes_at ? ` · closes ${new Date(vote.closes_at).toLocaleString("en-US")}` : ""}`
+                    ? `Open${vote.closes_at ? ` · closes ${new Date(vote.closes_at).toLocaleString("en-US", { timeZoneName: "short" })}` : ""}`
                     : "Closed"}
                   {results
                     ? ` · ${results.ballots_cast} of ${results.eligible_units} units have voted`
@@ -436,12 +436,17 @@ export default async function YourAssociation({
                 {results?.totals ? (
                   <table>
                     <tbody>
-                      {vote.options.map((option) => (
-                        <tr key={option}>
-                          <td>{option}</td>
-                          <td>{results.totals?.[option] ?? 0} votes</td>
-                        </tr>
-                      ))}
+                      {vote.options.map((option) => {
+                        const count = results.totals?.[option] ?? 0;
+                        return (
+                          <tr key={option}>
+                            <td>{option}</td>
+                            <td>
+                              {count} {count === 1 ? "vote" : "votes"}
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 ) : vote.status === "open" ? (
