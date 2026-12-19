@@ -403,6 +403,29 @@ export interface BankStatementLine {
   created_at: string;
 }
 
+/**
+ * One row of bank_statement_line_matches (migration 25): a statement
+ * line matched to one payment OR one expense ledger entry. A line can
+ * have many matches; a payment/entry can be claimed by only one line.
+ */
+export interface BankStatementLineMatch {
+  id: string;
+  association_id: string;
+  statement_line_id: string;
+  payment_id: string | null;
+  ledger_entry_id: string | null;
+  match_method: "auto" | "manual";
+  matched_by_user_id: string | null;
+  created_at: string;
+}
+
+/** Derived per line (migration 25): never stored, always recomputed. */
+export type BankLineMatchState =
+  | "unmatched"
+  | "partly_matched"
+  | "matched"
+  | "ignored";
+
 export interface BankReconciliationRun {
   id: string;
   association_id: string;
