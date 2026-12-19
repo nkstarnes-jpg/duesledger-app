@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getBoardMembership } from "@/lib/associations";
+import { ensureComplianceSynced } from "@/lib/compliance";
 import type {
   ComplianceDeadline,
   DeadlineReminderSend,
@@ -47,6 +48,12 @@ export default async function CompliancePage({
   const board = await getBoardMembership(associationId);
   if (!board) notFound();
 
+  // Keep the calendar current before reading it: derive any deadline
+  // the facts now support (and drop any they no longer do), wherever
+  // the fact was saved. The sync is idempotent and never throws, so a
+  // failed sync just leaves the last good calendar on screen.
+  await ensureComplianceSynced(associationId);
+
   const supabase = await createClient();
 
   const { data: assocData } = await supabase
@@ -84,6 +91,18 @@ export default async function CompliancePage({
   const sends = (sendsData ?? []) as unknown as DeadlineReminderSend[];
   const deadlineById = new Map(deadlines.map((d) => [d.id, d]));
 
+  // Does a SIRS study with a next due date exist? That study is where
+  // the SIRS deadline comes from — the gate section below says so in
+  // plain words when the gate is open but the study is missing.
+  const { data: sirsData } = await supabase
+    .from("reserve_studies")
+    .select("id")
+    .eq("association_id", associationId)
+    .eq("study_type", "sirs")
+    .not("next_due_date", "is", null)
+    .limit(1);
+  const hasSirsStudy = (sirsData ?? []).length > 0;
+
   const gateOpen =
     (assoc?.buildings_stories_max ?? 0) >= 3 &&
     assoc?.buildings_stories_verified_at != null;
@@ -113,9 +132,11 @@ export default async function CompliancePage({
         <p className="muted small">
           Florida&rsquo;s structural integrity reserve study (SIRS) and
           milestone inspection duties apply to buildings of 3 or more
-          stories. Those deadlines appear on this calendar{" "}
+          stories. Those deadlines can appear on this calendar{" "}
           <strong>only</strong> when the board has verified the story
           count — an unverified building seeds nothing, on purpose.
+          Verification lets the dates show; the dates themselves come
+          from the reserve study and the milestone date entered below.
           {assoc?.buildings_stories_verified_at ? (
             <>
               {" "}
@@ -164,6 +185,18 @@ export default async function CompliancePage({
             </button>
           </div>
         </form>
+        {gateOpen && !hasSirsStudy ? (
+          <p className="notice info">
+            No SIRS study on file yet. Record one under Reserves and its
+            due date will appear here on its own.
+          </p>
+        ) : null}
+        {gateOpen && !assoc?.milestone_inspection_due_date ? (
+          <p className="notice info">
+            No milestone inspection date entered yet. Add it in Building
+            facts above and it will appear here on its own.
+          </p>
+        ) : null}
       </div>
 
       <div className="card">
