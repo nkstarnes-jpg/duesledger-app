@@ -75,6 +75,7 @@ export interface Owner {
   mailing_address: string | null;
   ownership_start: string;
   ownership_end: string | null;
+  portal_user_id: string | null;
 }
 
 export interface UnitBalance {
@@ -189,6 +190,7 @@ export interface Payment {
   failure_code: string | null;
   failure_reason: string | null;
   is_autopay: boolean;
+  check_number: string | null;
   posted_at: string | null;
   received_at: string | null;
   created_at: string;
@@ -562,9 +564,62 @@ export interface AssociationDocument {
   category: DocumentCategory;
   title: string;
   storage_key: string | null;
+  file_name: string | null;
+  content_type: string | null;
+  size_bytes: number | null;
   visibility: "board_only" | "owners";
   posted_at: string;
   redacted: boolean;
+  redaction_attested_at: string | null;
+  redaction_attested_by_user_id: string | null;
+  uploaded_by_user_id: string | null;
+  created_at: string;
+}
+
+// ---------------------------------------------------------------------------
+// Phase 4: votes, ballots, expenses.
+// ---------------------------------------------------------------------------
+
+export type VoteStatus = "draft" | "open" | "closed";
+
+export interface Vote {
+  id: string;
+  association_id: string;
+  question: string;
+  description: string | null;
+  options: string[];
+  status: VoteStatus;
+  opens_at: string | null;
+  closes_at: string | null;
+  exclude_delinquent: boolean;
+  created_by_user_id: string | null;
+  created_at: string;
+  closed_at: string | null;
+}
+
+export interface Ballot {
+  id: string;
+  vote_id: string;
+  association_id: string;
+  unit_id: string;
+  choice: string;
+  cast_by_user_id: string;
+  cast_at: string;
+}
+
+export interface Expense {
+  id: string;
+  association_id: string;
+  fund_id: string;
+  amount: number;
+  category: string;
+  vendor: string | null;
+  expense_date: string;
+  notes: string | null;
+  receipt_document_id: string | null;
+  ledger_entry_id: string;
+  reversal_entry_id: string | null;
+  recorded_by_user_id: string | null;
   created_at: string;
 }
 
