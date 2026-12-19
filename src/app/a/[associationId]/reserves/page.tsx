@@ -73,8 +73,12 @@ export default async function ReservesPage({
   const funds = (fundsData ?? []) as unknown as Fund[];
   const reserveFunds = funds.filter((f) => f.fund_type === "reserve");
 
+  // Fund figures here are CASH (fund_cash_balances), and the reserve
+  // status view above is cash-based too (migration 24): a board cannot
+  // spend billed-but-uncollected money, so the funded picture counts
+  // only money that has actually arrived in the reserve funds.
   const { data: balancesData } = await supabase
-    .from("fund_balances")
+    .from("fund_cash_balances")
     .select(
       "association_id, fund_id, fund_type, name, parent_fund_id, is_system, balance",
     )
@@ -110,21 +114,23 @@ export default async function ReservesPage({
       <h1>Reserves</h1>
       <p className="muted">
         The reserve picture: what the study says each big component needs,
-        against what the ledger says the reserve funds actually hold.
-        DuesLedger tracks the study — a licensed firm prepares it.
+        against the cash the reserve funds actually hold — money that
+        has arrived, not just been billed. DuesLedger tracks the
+        study — a licensed firm prepares it.
       </p>
       {error ? <div className="notice error">{error}</div> : null}
       {notice ? <div className="notice info">{notice}</div> : null}
 
       <div className="grid">
         <div className="card fund-card">
-          <div className="fund-label">Reserve balance (ledger)</div>
+          <div className="fund-label">Reserve cash</div>
           <div className="fund-balance">
             {formatMoney(status ? toNumber(status.reserve_balance) : 0)}
           </div>
           <p className="muted small">
-            Every reserve fund together, summed from the ledger — never
-            typed in by hand.
+            Every reserve fund together, counted from the ledger only
+            when the money has actually arrived — never typed in by
+            hand.
           </p>
         </div>
         <div className="card fund-card">
