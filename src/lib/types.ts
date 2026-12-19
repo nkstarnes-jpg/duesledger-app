@@ -619,7 +619,7 @@ export interface Expense {
   receipt_document_id: string | null;
   ledger_entry_id: string;
   reversal_entry_id: string | null;
-  recorded_by_user_id: string | null;
+  created_by_user_id: string | null;
   created_at: string;
 }
 
