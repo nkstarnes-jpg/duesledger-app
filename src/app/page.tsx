@@ -214,7 +214,7 @@ function LandingPage() {
               Bank-payment processing is passed through at the
               processor&rsquo;s actual cost and shown to the owner before they
               pay. We don&rsquo;t mark it up. A $250 dues payment costs the
-              owner $2 — disclosed before they pay, never a surprise.
+              owner $2.02 — disclosed before they pay, never a surprise.
             </p>
           </div>
           <div className="lp-tile">
