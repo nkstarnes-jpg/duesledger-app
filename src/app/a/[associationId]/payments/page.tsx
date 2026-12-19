@@ -356,7 +356,7 @@ export default async function PaymentsPage({
       </div>
 
       <div className="card">
-        <h2>Reconciliation</h2>
+        <h2>Match the bank statement</h2>
         <p className="muted small">
           Compares what Stripe says succeeded (the payment records) with
           what actually posted to the ledger. Any difference is flagged —
