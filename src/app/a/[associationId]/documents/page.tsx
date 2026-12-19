@@ -34,10 +34,10 @@ export default async function DocumentsPage({
   searchParams,
 }: {
   params: Promise<{ associationId: string }>;
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; notice?: string }>;
 }) {
   const { associationId } = await params;
-  const { error } = await searchParams;
+  const { error, notice } = await searchParams;
 
   const board = await getBoardMembership(associationId);
   if (!board) notFound();
@@ -67,6 +67,7 @@ export default async function DocumentsPage({
         a copy a board member has reviewed.
       </p>
       {error ? <div className="notice error">{error}</div> : null}
+      {notice ? <div className="notice info">{notice}</div> : null}
 
       <div className="card">
         <h2>Add a document</h2>
