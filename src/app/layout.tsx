@@ -1,0 +1,46 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { createClient } from "@/lib/supabase/server";
+import SignOutButton from "@/components/SignOutButton";
+import "./globals.css";
+
+export const metadata: Metadata = {
+  title: "DuesLedger",
+  description:
+    "Dues, books, and deadlines for small self-managed condo and HOA boards.",
+};
+
+export default async function RootLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  return (
+    <html lang="en">
+      <body>
+        <header className="topbar no-print">
+          <Link className="brand" href="/">
+            DuesLedger
+          </Link>
+          {user ? (
+            <>
+              <nav>
+                <Link href="/">My associations</Link>
+                <Link href="/associations/new">New association</Link>
+              </nav>
+              <div className="spacer" />
+              <span className="user-email">{user.email}</span>
+              <SignOutButton />
+            </>
+          ) : null}
+        </header>
+        <main className="container">{children}</main>
+      </body>
+    </html>
+  );
+}
