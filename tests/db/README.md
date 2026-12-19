@@ -62,3 +62,42 @@ records when the Phase 4 migrations landed; every original check is
 unchanged and passing. The storage bucket + object policies are not
 exercised here — PGlite has no storage schema, and migration 14's
 guarded block skips them by design.)
+
+`run-phase5.mjs` (`npm run test:phase5`) proves Phase 5: the
+compliance calendar's SIRS/milestone gate fail-first (an unverified
+building seeds nothing; verification seeds both on their own dates;
+un-verifying removes them), derived deadlines (FL annual report,
+budget adoption from the fiscal-year start), sync idempotency, status
+recompute, the 90/30/7 reminder engine's one-send-per-threshold
+idempotency, resale packets (the 10-business-day clock, generation
+freezing the snapshot from the live books — immutable even for the
+service role — delivery closing the calendar deadline, owners and
+other associations reading none of the queue), the standalone full
+export (frozen payload, balances equal to the ledger's sums), projects
+& announcements (members read, board writes, no comments table
+exists), the owner summary (fund balances + percent-funded recomputed
+from the ledger) and board directory (names/roles, no emails),
+close_association with Phase 5 rows present, and the **backup restore
+drill**: every public table exported to per-table JSON in the backup
+script's format, restored into a fresh migrations-only database, row
+counts identical and every fund's balance reconciled to its ledger
+sum. First proven 2026-12-19: Phase 1 64/64, Phase 2 66/66, Phase 3
+65/65, Phase 4 77/77, Phase 5 64/64, fees 13/13. (The Phase 1–4
+totals grew by exactly the three new migration-apply records when
+the Phase 5 migrations landed; every original check is unchanged and
+passing.)
+
+`run-stage2.mjs` (`npm run test:stage2`) proves the Stage 2 platform
+billing rules: `link_stripe_customer` (board-gated, sticky — a
+different customer id is refused), `set_subscription_from_stripe`
+(service_role only — a signed-in board member gets permission
+denied; unknown subscriptions are a clean no-op; trialing→pilot,
+active→active, past_due→past_due, canceled→cancelled, incomplete→
+no-op, all mirrored onto `associations.subscription_status` in the
+same transaction; the founding flag is sticky), and subscriptions
+RLS (board reads its own row; owners and strangers read nothing; no
+direct writes). First proven 2026-12-19, with all suites re-run
+after the Stage 2 migrations landed: Phase 1 67/67, Phase 2 69/69,
+Phase 3 68/68, Phase 4 80/80, Phase 5 67/67, Stage 2 40/40, fees
+13/13. (Prior totals grew by exactly the three new migration-apply
+records; every original check is unchanged and passing.)
