@@ -98,7 +98,11 @@ export default async function PacketPage({
             <tbody>
               {packets.map((p) => (
                 <tr key={p.id}>
-                  <td>{p.created_at.slice(0, 16).replace("T", " ")}</td>
+                  <td>
+                    {new Date(p.created_at).toLocaleString("en-US", {
+                      timeZoneName: "short",
+                    })}
+                  </td>
                   <td>{p.kind.replace("_", " ")}</td>
                   <td>
                     {p.period_from ?? "…"} → {p.period_to ?? "…"}
