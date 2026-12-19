@@ -163,7 +163,7 @@ function LandingPage() {
           <aside className="lp-sample-card" aria-label="Sample board dashboard">
             <div className="lp-sample-head">
               <span className="lp-sample-title">
-                Sunset Palms Condos — Board view
+                Palmetto Dunes Condos — Board view
               </span>
               <span className="lp-sample-badge">Sample</span>
             </div>
