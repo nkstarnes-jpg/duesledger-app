@@ -41,6 +41,17 @@ function back(associationId: string, message: string): never {
   );
 }
 
+// Success leaves by redirect (the pattern every other list-feeding
+// action in the app uses): the redirect forces a brand-new server
+// render, so the vault list below always re-reads. Returning in place
+// after revalidatePath left the pre-action list on screen until a
+// manual reload (Dec 19 shakedown).
+function done(associationId: string, message: string): never {
+  redirect(
+    `/a/${associationId}/documents?notice=` + encodeURIComponent(message),
+  );
+}
+
 // Step 1 of an upload: create the documents row (board-only by RLS) and
 // hand back the storage key the browser uploads to. The key embeds the
 // document id, and the storage policies tie the object to this row.
@@ -145,6 +156,12 @@ export async function setDocumentVisibility(
 
   revalidatePath(`/a/${associationId}/documents`);
   revalidatePath(`/a/${associationId}/pay`);
+  done(
+    associationId,
+    visibility === "owners"
+      ? "Document published to owners."
+      : "Document is board-only again.",
+  );
 }
 
 // Remove a document: storage object first (service client; the row is
@@ -176,4 +193,5 @@ export async function deleteDocument(associationId: string, formData: FormData) 
 
   revalidatePath(`/a/${associationId}/documents`);
   revalidatePath(`/a/${associationId}/pay`);
+  done(associationId, "Document deleted.");
 }
