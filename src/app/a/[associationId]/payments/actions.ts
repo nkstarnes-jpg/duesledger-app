@@ -218,6 +218,73 @@ export async function recordManualPayment(
   back(associationId, "notice", "Payment recorded and posted to the ledger.");
 }
 
+// Reverse a recorded check/cash payment (entered twice, wrong amount,
+// check came back). There is no edit and no delete for a payment: the
+// state machine moves it to "returned", which posts the offsetting
+// ledger entries and re-opens the charge — the same machinery a real
+// bank return travels (migration 08), driven here by the treasurer
+// instead of a webhook. Stripe payments are deliberately NOT offered
+// this: their reversals arrive as webhook events, and a board button
+// must never rewrite a bank's verdict.
+export async function reverseManualPayment(
+  associationId: string,
+  formData: FormData,
+) {
+  await requireBoard(associationId);
+  const paymentId = String(formData.get("payment_id") ?? "");
+  const reason =
+    String(formData.get("reason") ?? "").trim() ||
+    "Reversed by the board — recorded in error.";
+  if (!paymentId) back(associationId, "error", "Missing payment.");
+
+  const service = createServiceClient();
+  const { data: payment } = await service
+    .from("payments")
+    .select("id, association_id, method, status, stripe_payment_intent_id")
+    .eq("id", paymentId)
+    .maybeSingle();
+  if (!payment || payment.association_id !== associationId) {
+    back(associationId, "error", "Payment not found.");
+  }
+  if (
+    payment.stripe_payment_intent_id ||
+    !["check", "cash", "other"].includes(payment.method)
+  ) {
+    back(
+      associationId,
+      "error",
+      "Only recorded check, cash, or other payments can be reversed here — online payments reverse through the bank.",
+    );
+  }
+  if (payment.status !== "succeeded") {
+    back(associationId, "error", "Only a payment that went through can be reversed.");
+  }
+
+  let result: Record<string, unknown>;
+  try {
+    result = await applyPaymentTransition(service, paymentId, "returned", {
+      failureReason: reason,
+    });
+  } catch (e) {
+    back(
+      associationId,
+      "error",
+      e instanceof Error ? e.message : "The reversal did not go through.",
+    );
+  }
+  if (!result!.applied) {
+    back(associationId, "error", "That payment can no longer be reversed.");
+  }
+
+  revalidatePath(`/a/${associationId}/payments`);
+  revalidatePath(`/a/${associationId}`);
+  back(
+    associationId,
+    "notice",
+    "Payment reversed — the charge is owed again.",
+  );
+}
+
 export async function runAutopay(associationId: string) {
   await requireBoard(associationId);
   const association = await getAssociationPayments(associationId);
