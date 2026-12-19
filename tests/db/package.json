@@ -1,0 +1,11 @@
+{
+  "name": "duesledger-db-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node run.mjs",
+    "test:phase2": "node run-phase2.mjs",
+    "test:phase3": "node run-phase3.mjs"
+  },
+  "dependencies": { "@electric-sql/pglite": "^0.3.0" }
+}
