@@ -58,7 +58,20 @@ export async function createStudy(associationId: string, formData: FormData) {
   });
   if (error) back(associationId, "error", error.message);
 
+  // A SIRS study's next due date belongs on the compliance calendar
+  // the moment it is recorded — derive it now, with the same checked
+  // RPC pattern the calendar's own actions use, instead of waiting
+  // for someone to click "Sync from facts" over there.
+  const { error: syncError } = await supabase.rpc(
+    "sync_compliance_deadlines",
+    {
+      p_association_id: associationId,
+    },
+  );
+  if (syncError) back(associationId, "error", syncError.message);
+
   revalidatePath(`/a/${associationId}/reserves`);
+  revalidatePath(`/a/${associationId}/compliance`);
   revalidatePath(`/a/${associationId}`);
   back(
     associationId,
