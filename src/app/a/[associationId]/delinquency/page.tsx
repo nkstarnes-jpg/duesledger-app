@@ -74,7 +74,7 @@ export default async function DelinquencyPage({
 
   return (
     <>
-      <h1>Who's behind</h1>
+      <h1>Who&rsquo;s behind</h1>
       <p className="muted">
         Who owes what, how old it is, and the gentle tools for following
         up: late fees exactly as your schedule&rsquo;s rule sets them, and
