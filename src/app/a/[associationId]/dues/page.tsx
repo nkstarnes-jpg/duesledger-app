@@ -1,8 +1,8 @@
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getBoardMembership } from "@/lib/associations";
-import { ensureCurrentPeriodCharges } from "@/lib/charges";
-import { formatMoney, toNumber } from "@/lib/format";
+import { ensureCurrentPeriodCharges, getChargeBalances } from "@/lib/charges";
+import { formatMoney } from "@/lib/format";
 import type { Charge, DuesSchedule, Unit } from "@/lib/types";
 import { createSchedule, generateCharges } from "./actions";
 import DuesScheduleForm from "./DuesScheduleForm";
@@ -60,9 +60,18 @@ export default async function DuesPage({
   );
 
   const periods = [...new Set(charges.map((c) => c.period))];
-  const openTotal = charges
-    .filter((c) => c.status === "open" || c.status === "partially_paid")
-    .reduce((s, c) => s + toNumber(c.amount), 0);
+  // The headline is the truth, not the sticker prices: each charge's
+  // balance is its amount plus its late fees minus the payments
+  // applied to it (the shared computation in lib/charges), and only
+  // charges that still owe something count.
+  const chargeBalances = await getChargeBalances(supabase, charges);
+  const owedCharges = charges.filter(
+    (c) => (chargeBalances.get(c.id)?.balance ?? 0) > 0,
+  );
+  const openTotal = owedCharges.reduce(
+    (s, c) => s + (chargeBalances.get(c.id)?.balance ?? 0),
+    0,
+  );
 
   const createScheduleBound = createSchedule.bind(null, associationId);
   const generateBound = generateCharges.bind(null, associationId);
@@ -177,8 +186,9 @@ export default async function DuesPage({
         ) : (
           <>
             <p className="small muted">
-              Open charges shown: {formatMoney(openTotal)} still owed across{" "}
-              {charges.length} charge(s).
+              {formatMoney(openTotal)} still owed across {owedCharges.length}{" "}
+              charge{owedCharges.length === 1 ? "" : "s"} (late fees
+              included, payments counted).
             </p>
             <table>
               <thead>
