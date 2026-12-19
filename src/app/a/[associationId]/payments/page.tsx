@@ -71,12 +71,41 @@ export default async function PaymentsPage({
   const { data: paymentsData } = await supabase
     .from("payments")
     .select(
-      "id, association_id, unit_id, owner_id, charge_id, method, status, amount, processing_fee, fee_disclosed_at, stripe_payment_intent_id, stripe_connect_account_id, failure_code, failure_reason, received_at, created_at",
+      "id, association_id, unit_id, owner_id, charge_id, method, status, amount, processing_fee, fee_disclosed_at, stripe_payment_intent_id, stripe_connect_account_id, failure_code, failure_reason, check_number, received_at, created_at",
     )
     .eq("association_id", associationId)
     .order("created_at", { ascending: false })
     .limit(50);
   const payments = (paymentsData ?? []) as unknown as Payment[];
+
+  // The treasurer's memo on a recorded payment lives in the books: the
+  // posting RPC appends it to the payment's ledger entries, after the
+  // standard "Payment received — … portion" lead-in. Pull it back out
+  // here so Recent payments can show it in the Note column.
+  const memoByPayment = new Map<string, string>();
+  if (payments.length > 0) {
+    const { data: memoData } = await supabase
+      .from("ledger_entries")
+      .select("source_id, memo")
+      .eq("association_id", associationId)
+      .eq("source_type", "payment")
+      .eq("entry_type", "payment")
+      .in(
+        "source_id",
+        payments.map((p) => p.id),
+      );
+    for (const row of (memoData ?? []) as {
+      source_id: string;
+      memo: string;
+    }[]) {
+      if (memoByPayment.get(row.source_id)) continue;
+      const lead = "Payment received — ";
+      if (!row.memo.startsWith(lead)) continue;
+      const rest = row.memo.slice(lead.length);
+      const sep = rest.indexOf(" — ");
+      if (sep >= 0) memoByPayment.set(row.source_id, rest.slice(sep + 3));
+    }
+  }
 
   const { data: runsData } = await supabase
     .from("reconciliation_runs")
@@ -262,8 +291,12 @@ export default async function PaymentsPage({
             <input type="text" name="amount" inputMode="decimal" required placeholder="250.00" />
           </label>
           <label>
+            Check # (optional)
+            <input type="text" name="check_number" placeholder="e.g. 1234" />
+          </label>
+          <label>
             Memo (optional)
-            <input type="text" name="memo" placeholder="Check #1234" />
+            <input type="text" name="memo" placeholder="Anything to remember about this payment" />
           </label>
           <div className="btn-row">
             <button className="btn" type="submit">
@@ -305,7 +338,15 @@ export default async function PaymentsPage({
                   <td>
                     {formatMoney(toNumber(p.amount) - toNumber(p.processing_fee))}
                   </td>
-                  <td className="small muted">{p.failure_reason ?? ""}</td>
+                  <td className="small muted">
+                    {[
+                      p.check_number ? `Check #${p.check_number}` : null,
+                      memoByPayment.get(p.id) ?? null,
+                      p.failure_reason ?? null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </td>
                 </tr>
               ))}
             </tbody>
