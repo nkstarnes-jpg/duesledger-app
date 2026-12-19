@@ -1,9 +1,15 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import type { Association } from "@/lib/types";
+import type { Association, PendingBoardInvite } from "@/lib/types";
+import { acceptInvite } from "@/app/invites/actions";
 import PublicFooter from "@/components/PublicFooter";
 
-export default async function HomePage() {
+export default async function HomePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string; notice?: string }>;
+}) {
+  const { error, notice } = await searchParams;
   const supabase = await createClient();
   const {
     data: { user },
@@ -24,9 +30,40 @@ export default async function HomePage() {
     associations: Association | null;
   }[];
 
+  // Board invites addressed to this login's email. The match happens
+  // inside the RPC, against the profile email — the client never
+  // supplies an address to match.
+  const { data: inviteData } = await supabase.rpc(
+    "my_pending_board_invites",
+  );
+  const pendingInvites = (inviteData ?? []) as unknown as PendingBoardInvite[];
+
   return (
     <>
       <h1>My associations</h1>
+      {error ? <div className="notice error">{error}</div> : null}
+      {notice ? <div className="notice info">{notice}</div> : null}
+      {pendingInvites.map((inv) => (
+        <div className="card" key={inv.invite_id}>
+          <h2 style={{ marginBottom: "0.25rem" }}>You&rsquo;ve been invited</h2>
+          <p>
+            You&rsquo;ve been invited to join{" "}
+            <strong>{inv.association_name}</strong>&rsquo;s board as{" "}
+            {inv.role.replace("_", " ")}.
+          </p>
+          <form action={acceptInvite.bind(null, inv.invite_id)}>
+            <div className="btn-row">
+              <button className="btn" type="submit">
+                Accept — join this board
+              </button>
+            </div>
+          </form>
+          <p className="small muted">
+            Only accept if you know this association and were expecting
+            the invite.
+          </p>
+        </div>
+      ))}
       {rows.length === 0 ? (
         <div className="card">
           <p>
