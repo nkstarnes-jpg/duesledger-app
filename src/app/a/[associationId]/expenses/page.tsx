@@ -52,8 +52,10 @@ export default async function ExpensesPage({
   const funds = (fundsData ?? []) as unknown as Fund[];
   const fundById = new Map(funds.map((f) => [f.id, f]));
 
+  // The balance next to each fund is CASH (fund_cash_balances) —
+  // the money actually in the fund to spend, not what has been billed.
   const { data: balancesData } = await supabase
-    .from("fund_balances")
+    .from("fund_cash_balances")
     .select("association_id, fund_id, fund_type, name, balance")
     .eq("association_id", associationId);
   const balanceByFund = new Map(
@@ -116,7 +118,7 @@ export default async function ExpensesPage({
               </option>
               {funds.map((f) => (
                 <option key={f.id} value={f.id}>
-                  {f.name} — balance{" "}
+                  {f.name} — cash balance{" "}
                   {formatMoney(balanceByFund.get(f.id) ?? 0)}
                 </option>
               ))}
