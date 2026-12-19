@@ -5,8 +5,10 @@ import { formatMoney, toNumber } from "@/lib/format";
 import type {
   BalanceVerificationRun,
   BankImportBatch,
+  BankLineMatchState,
   BankReconciliationRun,
   BankStatementLine,
+  BankStatementLineMatch,
   Fund,
   FundBalance,
   FundBalanceCacheRow,
@@ -14,15 +16,16 @@ import type {
   Unit,
 } from "@/lib/types";
 import BankImport from "./BankImport";
+import LineMatcher, { type MatchCandidate } from "./LineMatcher";
 import {
+  addBankLineMatches,
   autoMatch,
   ignoreLine,
   importLines,
-  matchLine,
   refreshCache,
+  removeBankLineMatch,
   runReconciliation,
   runVerification,
-  unmatchLine,
 } from "./actions";
 
 interface ExpenseEntry {
@@ -110,11 +113,29 @@ export default async function BankPage({
     .order("created_at", { ascending: false })
     .limit(200);
   const lines = (linesData ?? []) as unknown as BankStatementLine[];
-  const matchedPaymentIds = new Set(
-    lines.map((l) => l.matched_payment_id).filter(Boolean) as string[],
+
+  // Matches are rows of their own since migration 25: a line can be
+  // explained by several payments (a bundled deposit) or several
+  // expenses, and a payment/expense can be claimed by only one line.
+  const { data: matchesData } = await supabase
+    .from("bank_statement_line_matches")
+    .select(
+      "id, association_id, statement_line_id, payment_id, ledger_entry_id, match_method, matched_by_user_id, created_at",
+    )
+    .eq("association_id", associationId)
+    .order("created_at", { ascending: true });
+  const matches = (matchesData ?? []) as unknown as BankStatementLineMatch[];
+  const matchesByLine = new Map<string, BankStatementLineMatch[]>();
+  for (const m of matches) {
+    const arr = matchesByLine.get(m.statement_line_id) ?? [];
+    arr.push(m);
+    matchesByLine.set(m.statement_line_id, arr);
+  }
+  const claimedPaymentIds = new Set(
+    matches.map((m) => m.payment_id).filter(Boolean) as string[],
   );
-  const matchedEntryIds = new Set(
-    lines.map((l) => l.matched_ledger_entry_id).filter(Boolean) as string[],
+  const claimedEntryIds = new Set(
+    matches.map((m) => m.ledger_entry_id).filter(Boolean) as string[],
   );
 
   const { data: paymentsData } = await supabase
@@ -126,9 +147,9 @@ export default async function BankPage({
     .eq("status", "succeeded")
     .order("created_at", { ascending: false })
     .limit(100);
-  const payments = ((paymentsData ?? []) as unknown as Payment[]).filter(
-    (p) => !matchedPaymentIds.has(p.id),
-  );
+  const allPayments = (paymentsData ?? []) as unknown as Payment[];
+  const paymentById = new Map(allPayments.map((p) => [p.id, p]));
+  const payments = allPayments.filter((p) => !claimedPaymentIds.has(p.id));
 
   const { data: expensesData } = await supabase
     .from("ledger_entries")
@@ -137,9 +158,9 @@ export default async function BankPage({
     .eq("entry_type", "expense")
     .order("created_at", { ascending: false })
     .limit(100);
-  const expenses = ((expensesData ?? []) as unknown as ExpenseEntry[]).filter(
-    (e) => !matchedEntryIds.has(e.id),
-  );
+  const allExpenses = (expensesData ?? []) as unknown as ExpenseEntry[];
+  const expenseById = new Map(allExpenses.map((e) => [e.id, e]));
+  const expenses = allExpenses.filter((e) => !claimedEntryIds.has(e.id));
 
   const { data: unitsData } = await supabase
     .from("units")
@@ -162,16 +183,78 @@ export default async function BankPage({
     .limit(10);
   const runs = (runsData ?? []) as unknown as BankReconciliationRun[];
 
+  // Derived match state — the same derivation the database uses
+  // (bank_line_match_state, migration 25): a payment counts at its
+  // net (amount - fee), an expense at its signed amount; a line is
+  // matched when its matches add up to the line amount, partly
+  // matched when they add up to something but not the line.
+  const matchAmountOf = (m: BankStatementLineMatch): number => {
+    if (m.payment_id) {
+      const p = paymentById.get(m.payment_id);
+      return p ? toNumber(p.amount) - toNumber(p.processing_fee) : 0;
+    }
+    const e = m.ledger_entry_id ? expenseById.get(m.ledger_entry_id) : undefined;
+    return e ? toNumber(e.amount) : 0;
+  };
+  const matchedAmountByLine = new Map<string, number>();
+  for (const m of matches) {
+    matchedAmountByLine.set(
+      m.statement_line_id,
+      (matchedAmountByLine.get(m.statement_line_id) ?? 0) + matchAmountOf(m),
+    );
+  }
+  const lineState = (l: BankStatementLine): BankLineMatchState => {
+    if (l.status === "ignored") return "ignored";
+    const matched = matchedAmountByLine.get(l.id) ?? 0;
+    if (Math.abs(matched - toNumber(l.amount)) < 0.005) return "matched";
+    if (Math.abs(matched) >= 0.005) return "partly_matched";
+    return "unmatched";
+  };
+  const matchLabel = (m: BankStatementLineMatch): string => {
+    if (m.payment_id) {
+      const p = paymentById.get(m.payment_id);
+      if (!p) return "Payment (no longer on the recent list)";
+      return (
+        `Payment ${formatMoney(toNumber(p.amount) - toNumber(p.processing_fee))}` +
+        ` · ${unitLabel.get(p.unit_id) ?? "unit"}` +
+        ` · ${(p.received_at ?? p.created_at).slice(0, 10)}`
+      );
+    }
+    const e = m.ledger_entry_id ? expenseById.get(m.ledger_entry_id) : undefined;
+    if (!e) return "Expense (no longer on the recent list)";
+    return `Expense ${formatMoney(e.amount)} · ${e.memo} · ${e.created_at.slice(0, 10)}`;
+  };
+  const candidatesFor = (l: BankStatementLine): MatchCandidate[] =>
+    toNumber(l.amount) > 0
+      ? payments.map((p) => ({
+          id: p.id,
+          kind: "payment" as const,
+          label:
+            `Payment ${formatMoney(toNumber(p.amount) - toNumber(p.processing_fee))}` +
+            ` · ${unitLabel.get(p.unit_id) ?? "unit"} · ` +
+            `${(p.received_at ?? p.created_at).slice(0, 10)}`,
+          amount: toNumber(p.amount) - toNumber(p.processing_fee),
+        }))
+      : expenses.map((e) => ({
+          id: e.id,
+          kind: "entry" as const,
+          label: `Expense ${formatMoney(e.amount)} · ${e.memo} · ${e.created_at.slice(0, 10)}`,
+          amount: toNumber(e.amount),
+        }));
+
   const importBound = importLines.bind(null, associationId);
   const autoMatchBound = autoMatch.bind(null, associationId);
-  const matchBound = matchLine.bind(null, associationId);
-  const unmatchBound = unmatchLine.bind(null, associationId);
+  const addMatchesBound = addBankLineMatches.bind(null, associationId);
+  const removeMatchBound = removeBankLineMatch.bind(null, associationId);
   const ignoreBound = ignoreLine.bind(null, associationId);
   const runBound = runReconciliation.bind(null, associationId);
   const refreshBound = refreshCache.bind(null, associationId);
   const verifyBound = runVerification.bind(null, associationId);
 
-  const unmatchedCount = lines.filter((l) => l.status === "unmatched").length;
+  const unmatchedCount = lines.filter((l) => {
+    const s = lineState(l);
+    return s === "unmatched" || s === "partly_matched";
+  }).length;
 
   return (
     <>
@@ -341,81 +424,96 @@ export default async function BankPage({
                 </tr>
               </thead>
               <tbody>
-                {lines.map((l) => (
-                  <tr key={l.id}>
-                    <td>{l.posted_date}</td>
-                    <td>
-                      {l.description}
-                      {l.note ? (
-                        <div className="muted small">{l.note}</div>
-                      ) : null}
-                    </td>
-                    <td>{formatMoney(l.amount)}</td>
-                    <td>
-                      {l.status === "matched" ? (
-                        <span className="badge ok">
-                          matched{l.match_method ? ` (${l.match_method})` : ""}
-                        </span>
-                      ) : l.status === "ignored" ? (
-                        <span className="badge">set aside</span>
-                      ) : (
-                        <span className="badge warn">unexplained</span>
-                      )}
-                    </td>
-                    <td>
-                      {l.status === "unmatched" ? (
-                        <>
-                          <form action={matchBound}>
-                            <input type="hidden" name="line_id" value={l.id} />
-                            <select name="target" required defaultValue="">
-                              <option value="" disabled>
-                                Match to…
-                              </option>
-                              {payments.map((p) => (
-                                <option key={p.id} value={`payment:${p.id}`}>
-                                  Payment{" "}
-                                  {formatMoney(
-                                    toNumber(p.amount) -
-                                      toNumber(p.processing_fee),
-                                  )}{" "}
-                                  · {unitLabel.get(p.unit_id) ?? "unit"} ·{" "}
-                                  {(p.received_at ?? p.created_at).slice(0, 10)}
-                                </option>
-                              ))}
-                              {expenses.map((e) => (
-                                <option key={e.id} value={`entry:${e.id}`}>
-                                  Expense {formatMoney(e.amount)} · {e.memo} ·{" "}
-                                  {e.created_at.slice(0, 10)}
-                                </option>
-                              ))}
-                            </select>
-                            <button className="btn secondary" type="submit">
-                              Match
-                            </button>
-                          </form>
-                          <form action={ignoreBound}>
-                            <input type="hidden" name="line_id" value={l.id} />
-                            <input
-                              type="text"
-                              name="note"
-                              placeholder="Why is this expected? (bank fee, …)"
-                            />
-                            <button className="btn secondary" type="submit">
-                              Set aside
-                            </button>
-                          </form>
-                        </>
-                      ) : l.status === "matched" ? (
-                        <form action={unmatchBound}>
-                          <input type="hidden" name="line_id" value={l.id} />
-                          <button className="btn secondary" type="submit">
-                            Unmatch
-                          </button>
-                        </form>
-                      ) : null}
-                    </td>
-                  </tr>
-                ))}
+                {lines.map((l) => {
+                  const state = lineState(l);
+                  const lineMatches = matchesByLine.get(l.id) ?? [];
+                  const matchedAmount = matchedAmountByLine.get(l.id) ?? 0;
+                  return (
+                    <tr key={l.id}>
+                      <td>{l.posted_date}</td>
+                      <td>
+                        {l.description}
+                        {l.note ? (
+                          <div className="muted small">{l.note}</div>
+                        ) : null}
+                      </td>
+                      <td>{formatMoney(l.amount)}</td>
+                      <td>
+                        {state === "matched" ? (
+                          <span className="badge ok">matched</span>
+                        ) : state === "ignored" ? (
+                          <span className="badge">set aside</span>
+                        ) : state === "partly_matched" ? (
+                          <>
+                            <span className="badge warn">partly matched</span>
+                            <div className="muted small">
+                              {formatMoney(matchedAmount)} of{" "}
+                              {formatMoney(l.amount)} explained
+                            </div>
+                          </>
+                        ) : (
+                          <span className="badge warn">unexplained</span>
+                        )}
+                      </td>
+                      <td>
+                        {state === "ignored" ? null : (
+                          <>
+                            {lineMatches.map((m) => (
+                              <form key={m.id} action={removeMatchBound}>
+                                <span className="small">
+                                  {matchLabel(m)}
+                                  {m.match_method === "auto"
+                                    ? " · auto-matched"
+                                    : ""}
+                                </span>{" "}
+                                <input
+                                  type="hidden"
+                                  name="match_id"
+                                  value={m.id}
+                                />
+                                <button
+                                  className="btn secondary"
+                                  type="submit"
+                                >
+                                  Remove
+                                </button>
+                              </form>
+                            ))}
+                            {state !== "matched" ? (
+                              <LineMatcher
+                                lineId={l.id}
+                                lineAmount={toNumber(l.amount)}
+                                alreadyMatched={matchedAmount}
+                                candidates={candidatesFor(l)}
+                                addAction={addMatchesBound}
+                              />
+                            ) : null}
+                            {state === "unmatched" ? (
+                              <form action={ignoreBound}>
+                                <input
+                                  type="hidden"
+                                  name="line_id"
+                                  value={l.id}
+                                />
+                                <input
+                                  type="text"
+                                  name="note"
+                                  placeholder="Why is this expected? (bank fee, …)"
+                                />
+                                <button
+                                  className="btn secondary"
+                                  type="submit"
+                                >
+                                  Set aside
+                                </button>
+                              </form>
+                            ) : null}
+                          </>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </>
