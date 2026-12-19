@@ -6,7 +6,8 @@ import type {
   Membership,
   MembershipRole,
 } from "@/lib/types";
-import { cancelInvite, inviteBoardMember } from "./actions";
+import { cancelInvite, inviteBoardMember, removeBoardMember } from "./actions";
+import RemoveMember from "./RemoveMember";
 
 const ROLE_LABELS: Record<MembershipRole, string> = {
   president: "President",
@@ -80,6 +81,7 @@ export default async function BoardPage({
 
   const inviteBound = inviteBoardMember.bind(null, associationId);
   const cancelBound = cancelInvite.bind(null, associationId);
+  const removeBound = removeBoardMember.bind(null, associationId);
 
   return (
     <>
@@ -99,6 +101,7 @@ export default async function BoardPage({
               <th>Name</th>
               <th>Email</th>
               <th>Role</th>
+              <th></th>
             </tr>
           </thead>
           <tbody>
@@ -114,6 +117,15 @@ export default async function BoardPage({
                   </td>
                   <td className="small">{profile?.email ?? "—"}</td>
                   <td>{ROLE_LABELS[m.role]}</td>
+                  <td>
+                    {m.user_id !== board.user_id ? (
+                      <RemoveMember
+                        name={profile?.full_name || profile?.email || "this member"}
+                        membershipId={m.id}
+                        removeAction={removeBound}
+                      />
+                    ) : null}
+                  </td>
                 </tr>
               );
             })}
