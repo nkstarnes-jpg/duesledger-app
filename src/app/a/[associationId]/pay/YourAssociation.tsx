@@ -157,17 +157,17 @@ export default async function YourAssociation({
         <div className="card">
           <h2>Budget &amp; reserve health</h2>
           <p className="muted small">
-            Where the dues go, in the open — straight from the
-            association&rsquo;s books, the same numbers the board sees.
+            Where the dues go, in the open — the cash actually in each
+            fund, the same numbers the board sees.
           </p>
           <table>
             <tbody>
               <tr>
-                <td>Operating fund</td>
+                <td>Operating fund (cash)</td>
                 <td>{formatMoney(Number(summary.funds.operating_balance))}</td>
               </tr>
               <tr>
-                <td>Reserve fund</td>
+                <td>Reserve fund (cash)</td>
                 <td>{formatMoney(Number(summary.funds.reserve_balance))}</td>
               </tr>
               {summary.reserve ? (
