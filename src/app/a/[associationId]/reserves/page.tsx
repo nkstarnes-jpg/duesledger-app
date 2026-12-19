@@ -178,7 +178,12 @@ export default async function ReservesPage({
       {latestStudy ? (
         <div className="card">
           <h2>
-            Latest study — {latestStudy.study_type.replace("_", " ")}
+            Latest study —{" "}
+            {latestStudy.study_type === "sirs"
+              ? "SIRS"
+              : latestStudy.study_type === "traditional"
+                ? "Traditional"
+                : latestStudy.study_type.replace("_", " ")}
           </h2>
           <p className="muted small">
             Study date {latestStudy.study_date}
