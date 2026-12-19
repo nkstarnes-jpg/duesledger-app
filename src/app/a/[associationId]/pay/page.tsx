@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { getChargeBalances } from "@/lib/charges";
 import { formatMoney, toNumber } from "@/lib/format";
 import { fixtureMode } from "@/lib/stripe/server";
 import { quotePayment } from "@/lib/stripe/fees";
@@ -15,6 +16,7 @@ import YourAssociation from "./YourAssociation";
 
 interface ChargeWithOwed extends Charge {
   owed: number;
+  fees: number;
 }
 
 export default async function PayPage({
@@ -202,30 +204,20 @@ export default async function PayPage({
             .order("due_date", { ascending: true });
           const openChargesRaw = (chargesData ?? []) as unknown as Charge[];
 
-          const { data: allocationsData } = await supabase
-            .from("payment_allocations")
-            .select("charge_id, amount, payments!inner(status)")
-            .eq("unit_id", owner.unit_id);
-          const paidByCharge = new Map<string, number>();
-          for (const a of (allocationsData ?? []) as unknown as {
-            charge_id: string;
-            amount: number | string;
-            payments: { status: string };
-          }[]) {
-            if (a.payments.status === "succeeded") {
-              paidByCharge.set(
-                a.charge_id,
-                (paidByCharge.get(a.charge_id) ?? 0) + toNumber(a.amount),
-              );
-            }
-          }
-          const openCharges: ChargeWithOwed[] = openChargesRaw.map((c) => ({
-            ...c,
-            owed: Math.max(
-              0,
-              toNumber(c.amount) - (paidByCharge.get(c.id) ?? 0),
-            ),
-          }));
+          // Still owed means the whole balance — dues remainder PLUS
+          // any late fee on the charge — computed the shared way so
+          // this page, Dues, and Who's behind can never disagree.
+          const balancesByCharge = await getChargeBalances(
+            supabase,
+            openChargesRaw,
+          );
+          const openCharges: ChargeWithOwed[] = openChargesRaw
+            .map((c) => ({
+              ...c,
+              fees: balancesByCharge.get(c.id)?.fees ?? 0,
+              owed: balancesByCharge.get(c.id)?.balance ?? 0,
+            }))
+            .filter((c) => c.owed > 0);
 
           const { data: enrollmentData } = await supabase
             .from("autopay_enrollments")
@@ -329,7 +321,14 @@ export default async function PayPage({
                           <tr key={c.id}>
                             <td>{c.period}</td>
                             <td>{c.due_date}</td>
-                            <td>{formatMoney(c.amount)}</td>
+                            <td>
+                              {formatMoney(c.amount)}
+                              {c.fees > 0 ? (
+                                <div className="small muted">
+                                  + {formatMoney(c.fees)} late fee
+                                </div>
+                              ) : null}
+                            </td>
                             <td>{formatMoney(c.owed)}</td>
                             <td>
                               <form action={startBound}>
@@ -345,8 +344,9 @@ export default async function PayPage({
                                 </button>
                               </form>
                               <div className="small muted">
-                                {formatMoney(c.owed)} dues +{" "}
-                                {formatMoney(q.feeCents / 100)} Stripe fee
+                                {c.fees > 0
+                                  ? `${formatMoney(c.owed - c.fees)} dues + ${formatMoney(c.fees)} late fee — ${formatMoney(c.owed)} still owed + ${formatMoney(q.feeCents / 100)} Stripe fee`
+                                  : `${formatMoney(c.owed)} dues + ${formatMoney(q.feeCents / 100)} Stripe fee`}
                               </div>
                             </td>
                           </tr>
