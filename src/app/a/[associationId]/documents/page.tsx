@@ -57,7 +57,7 @@ export default async function DocumentsPage({
 
   return (
     <>
-      <h1>Documents</h1>
+      <h1>Papers</h1>
       <p className="muted">
         The association&rsquo;s records vault — bylaws and CC&amp;Rs,
         budgets, minutes, insurance, the reserve study, contracts.
