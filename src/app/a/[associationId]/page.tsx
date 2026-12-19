@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { getBoardMembership } from "@/lib/associations";
+import { ensureCurrentPeriodCharges, periodLabel } from "@/lib/charges";
 import { formatMoney, toNumber } from "@/lib/format";
 import type { FundBalance, ReserveStatus } from "@/lib/types";
 
@@ -11,6 +13,32 @@ export default async function DashboardPage({
 }) {
   const { associationId } = await params;
   const supabase = await createClient();
+
+  // Charges post themselves: a board member opening Home posts the
+  // current period's dues if they are not posted yet (idempotent —
+  // it can never double-post). Owners never trigger this.
+  const board = await getBoardMembership(associationId);
+  const autoPosted = board
+    ? await ensureCurrentPeriodCharges(associationId)
+    : null;
+
+  // Setup state for the "Finish setting up" card: real state only —
+  // units on the books, a dues schedule, the bank connected.
+  const { count: unitCount } = await supabase
+    .from("units")
+    .select("id", { count: "exact", head: true })
+    .eq("association_id", associationId);
+  const { data: stripeData } = await supabase
+    .from("associations")
+    .select("stripe_onboarding_status")
+    .eq("id", associationId)
+    .maybeSingle();
+  const setupDone = {
+    units: (unitCount ?? 0) > 0,
+    // Filled in below once the current schedule is read.
+    dues: false,
+    bank: stripeData?.stripe_onboarding_status === "active",
+  };
 
   const { data: funds } = await supabase
     .from("fund_balances")
@@ -55,6 +83,9 @@ export default async function DashboardPage({
     .order("effective_from", { ascending: false })
     .limit(1)
     .maybeSingle();
+  setupDone.dues = !!dues;
+  const setupAllDone = setupDone.units && setupDone.dues && setupDone.bank;
+  const showSetupCard = !!board && !setupAllDone;
 
   const { data: subscriptionData } = await supabase
     .from("subscriptions")
@@ -75,6 +106,50 @@ export default async function DashboardPage({
 
   return (
     <>
+      {autoPosted ? (
+        <div className="notice info">
+          {periodLabel(autoPosted.period)} dues posted:{" "}
+          {formatMoney(autoPosted.totalAmount)} across {autoPosted.created}{" "}
+          unit{autoPosted.created === 1 ? "" : "s"}.
+        </div>
+      ) : null}
+
+      {showSetupCard ? (
+        <div className="card">
+          <h2>Finish setting up</h2>
+          <p className="muted">
+            A few one-time steps, one at a time. You can stop and come
+            back — nothing here is urgent until the first dues run.
+          </p>
+          <p style={{ margin: "0.5rem 0" }}>
+            {setupDone.units ? "✓ " : "→ "}
+            <Link href={`/a/${associationId}/setup?step=2`}>
+              Add your units and owners
+            </Link>
+            {setupDone.units ? <span className="muted small"> — done</span> : null}
+          </p>
+          <p style={{ margin: "0.5rem 0" }}>
+            {setupDone.dues ? "✓ " : "→ "}
+            <Link href={`/a/${associationId}/setup?step=3`}>
+              Set the dues amount
+            </Link>
+            {setupDone.dues ? <span className="muted small"> — done</span> : null}
+          </p>
+          <p style={{ margin: "0.5rem 0" }}>
+            {setupDone.bank ? "✓ " : "→ "}
+            <Link href={`/a/${associationId}/setup?step=4`}>
+              Connect the bank so owners can pay online
+            </Link>
+            {setupDone.bank ? <span className="muted small"> — done</span> : null}
+          </p>
+          <div className="btn-row">
+            <Link className="btn" href={`/a/${associationId}/setup`}>
+              Finish setting up →
+            </Link>
+          </div>
+        </div>
+      ) : null}
+
       <div className="grid">
         <div className="card fund-card">
           <div className="fund-label">Operating fund</div>
@@ -189,9 +264,10 @@ export default async function DashboardPage({
         <h2>Where things stand</h2>
         <p className="muted">
           Accounts, roster, and the two-fund ledger are live (Phase 1),
-          and so is dues collection (Phase 2): generate charges from the
-          Dues page, connect the association&rsquo;s own Stripe account on the
-          Payments page, and owners pay from their Pay dues page. Phase 3
+          and so is dues collection (Phase 2): charges post themselves
+          each period, the association&rsquo;s own Stripe account
+          connects on the Payments page, and owners pay from their Pay
+          dues page. Phase 3
           adds the reserve tracker (percent-funded against the study),
           bank reconciliation, and the one-click treasurer packet on the
           Packet page. Phase 4 adds owner ballots (Polls &amp; Votes) and
