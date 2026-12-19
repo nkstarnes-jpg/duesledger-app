@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getBoardMembership } from "@/lib/associations";
 import type { AssociationExport } from "@/lib/types";
+import DownloadButtons from "./DownloadButtons";
 
 // The standalone handover export (checklist #6): the association's
 // whole world — units, owners, the full ledger, balances, document
@@ -11,10 +12,13 @@ import type { AssociationExport } from "@/lib/types";
 // a treasurer leaving mid-year hands over exactly this file.
 export default async function ExportPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ associationId: string }>;
+  searchParams: Promise<{ notice?: string }>;
 }) {
   const { associationId } = await params;
+  const { notice } = await searchParams;
 
   const board = await getBoardMembership(associationId);
   if (!board) notFound();
@@ -44,23 +48,11 @@ export default async function ExportPage({
         file that stays on record here. Your data is yours: this works
         the same on day one and on the day you leave.
       </p>
+      {notice ? <div className="notice info">{notice}</div> : null}
 
       <div className="card">
         <h2 style={{ marginTop: 0 }}>Download a fresh export</h2>
-        <div className="btn-row">
-          <a
-            className="btn"
-            href={`/a/${associationId}/export/download?scope=full`}
-          >
-            Full export (ZIP)
-          </a>
-          <a
-            className="btn secondary"
-            href={`/a/${associationId}/export/download?scope=treasurer_handover`}
-          >
-            Treasurer handover (ZIP)
-          </a>
-        </div>
+        <DownloadButtons associationId={associationId} />
         <p className="small muted">
           Both scopes carry the same complete sections today; the
           handover scope is recorded as a handover on the export log.
