@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import {
   createDocumentRecord,
@@ -36,12 +36,12 @@ export default function DocumentUpload({
   associationId: string;
 }) {
   const router = useRouter();
+  const pathname = usePathname();
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState("minutes");
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState(false);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -51,7 +51,6 @@ export default function DocumentUpload({
     }
     setBusy(true);
     setError(null);
-    setDone(false);
 
     const created = await createDocumentRecord(associationId, {
       title,
@@ -92,20 +91,21 @@ export default function DocumentUpload({
       return;
     }
 
-    setTitle("");
-    setFile(null);
-    setDone(true);
-    router.refresh();
+    // Land on a fresh server render of the page hosting this form
+    // (the vault page, or Money out for a receipt) with the
+    // confirmation in the URL. A bare router.refresh() left the
+    // pre-upload list on screen until a manual reload (Dec 19
+    // shakedown); a new URL is never served from the rendered-page
+    // cache, so the list re-reads and the new document is in it.
+    router.push(
+      `${pathname}?notice=` +
+        encodeURIComponent("Document uploaded to the vault."),
+    );
   }
 
   return (
     <form onSubmit={onSubmit}>
       {error ? <div className="notice error">{error}</div> : null}
-      {done ? (
-        <div className="notice info">
-          Uploaded. It is board-only until you publish it below.
-        </div>
-      ) : null}
       <label htmlFor="doc-title">Title</label>
       <input
         id="doc-title"
