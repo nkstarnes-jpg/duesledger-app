@@ -170,22 +170,27 @@ export default async function VotesPage({
                 ? " · limited to owners current on dues"
                 : ""}
               {vote.closes_at
-                ? ` · closes ${new Date(vote.closes_at).toLocaleString("en-US")}`
+                ? ` · closes ${new Date(vote.closes_at).toLocaleString("en-US", { timeZoneName: "short" })}`
                 : ""}
               {vote.closed_at
-                ? ` · closed ${new Date(vote.closed_at).toLocaleString("en-US")}`
+                ? ` · closed ${new Date(vote.closed_at).toLocaleString("en-US", { timeZoneName: "short" })}`
                 : ""}
             </p>
 
             {results?.totals ? (
               <table>
                 <tbody>
-                  {vote.options.map((option) => (
-                    <tr key={option}>
-                      <td>{option}</td>
-                      <td>{results.totals?.[option] ?? 0} votes</td>
-                    </tr>
-                  ))}
+                  {vote.options.map((option) => {
+                    const count = results.totals?.[option] ?? 0;
+                    return (
+                      <tr key={option}>
+                        <td>{option}</td>
+                        <td>
+                          {count} {count === 1 ? "vote" : "votes"}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             ) : null}
@@ -207,7 +212,9 @@ export default async function VotesPage({
                         <td>{unitLabel.get(b.unit_id) ?? ""}</td>
                         <td>{b.choice}</td>
                         <td className="small">
-                          {new Date(b.cast_at).toLocaleString("en-US")}
+                          {new Date(b.cast_at).toLocaleString("en-US", {
+                            timeZoneName: "short",
+                          })}
                         </td>
                       </tr>
                     ))}
