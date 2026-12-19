@@ -146,7 +146,12 @@ export default async function ReservesPage({
             {pct !== null && pct !== undefined ? `${toNumber(pct)}%` : "—"}
           </div>
           <p className="muted small">
-            {status?.underfunded ? (
+            {hasStudy && (status?.component_count ?? 0) === 0 ? (
+              <>
+                The study&rsquo;s parts aren&rsquo;t entered yet — add
+                them below to see the target.
+              </>
+            ) : status?.underfunded ? (
               <>
                 <span className="badge warn">Underfunded</span>{" "}
                 {formatMoney(toNumber(status?.shortfall))} short of the
