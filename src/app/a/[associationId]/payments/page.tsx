@@ -427,7 +427,9 @@ export default async function PaymentsPage({
               {runs.map((r) => (
                 <tr key={r.id}>
                   <td className="small">
-                    {new Date(r.created_at).toLocaleString("en-US")}
+                    {new Date(r.created_at).toLocaleString("en-US", {
+                      timeZoneName: "short",
+                    })}
                   </td>
                   <td>{statusBadge(r.status)}</td>
                   <td>{formatMoney(r.mirror_total)}</td>
