@@ -62,6 +62,11 @@ export default async function MorePage({
       heading: "Owners",
       items: [
         {
+          href: `${base}/board`,
+          label: "Board members",
+          blurb: "Who can run this board, and invites for the rest of it.",
+        },
+        {
           href: `${base}/import`,
           label: "Import roster",
           blurb: "Bring in a spreadsheet of units and owners.",
