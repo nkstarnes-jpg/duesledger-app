@@ -92,7 +92,7 @@ export default async function ExpensesPage({
 
   return (
     <>
-      <h1>Expenses</h1>
+      <h1>Money out</h1>
       <p className="muted">
         Money out, recorded against the fund it came from. Every expense
         lands in the ledger as its own entry — balances move because the
