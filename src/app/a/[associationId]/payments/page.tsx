@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getBoardMembership } from "@/lib/associations";
 import { formatMoney, toNumber } from "@/lib/format";
+import { naturalUnitCompare } from "@/lib/units";
 import { fixtureMode } from "@/lib/stripe/server";
 import type {
   AssociationPayments,
@@ -64,9 +65,10 @@ export default async function PaymentsPage({
   const { data: unitsData } = await supabase
     .from("units")
     .select("id, unit_label")
-    .eq("association_id", associationId)
-    .order("unit_label", { ascending: true });
-  const units = (unitsData ?? []) as Pick<Unit, "id" | "unit_label">[];
+    .eq("association_id", associationId);
+  const units = (
+    (unitsData ?? []) as Pick<Unit, "id" | "unit_label">[]
+  ).sort((x, y) => naturalUnitCompare(x.unit_label, y.unit_label));
   const unitLabel = new Map(units.map((u) => [u.id, u.unit_label]));
 
   const { data: paymentsData } = await supabase
