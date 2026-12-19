@@ -51,15 +51,14 @@ export default async function ClosePage({
         <h2>What will be deleted</h2>
         <p>
           <strong>{association.legal_name}</strong> ·{" "}
-          {association.unit_count} units
+          {association.unit_count} unit
+          {association.unit_count === 1 ? "" : "s"}
         </p>
         <table>
           <tbody>
             {balances.map((b) => (
               <tr key={b.fund_id}>
-                <td>
-                  {b.name} ({b.fund_type})
-                </td>
+                <td>{b.name}</td>
                 <td>{formatMoney(toNumber(b.balance))}</td>
               </tr>
             ))}
