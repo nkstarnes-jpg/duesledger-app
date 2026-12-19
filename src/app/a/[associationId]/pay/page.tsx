@@ -249,6 +249,40 @@ export default async function PayPage({
             .order("created_at", { ascending: false })
             .limit(10);
           const myPayments = (myPaymentsData ?? []) as unknown as Payment[];
+
+          // Money already sent but not settled yet (a bank payment
+          // takes a few days). The balance above only drops when the
+          // bank confirms, so without this notice the unit looks
+          // fully owed and the owner could pay a second time.
+          const { data: pendingData } = await supabase
+            .from("payments")
+            .select("amount, method")
+            .eq("unit_id", owner.unit_id)
+            .in("status", ["pending", "processing"])
+            .order("created_at", { ascending: false });
+          const pendingPayments = (pendingData ?? []) as unknown as {
+            amount: number;
+            method: string;
+          }[];
+          const pendingTotal = pendingPayments.reduce(
+            (sum, p) => sum + toNumber(p.amount),
+            0,
+          );
+          const pendingMethods = new Set(
+            pendingPayments.map((p) => p.method),
+          );
+          const pendingWord =
+            pendingMethods.size === 1 && pendingMethods.has("card")
+              ? "card payment"
+              : pendingMethods.size === 1 && pendingMethods.has("ach")
+                ? "bank payment"
+                : "payment";
+          const pendingNotice =
+            pendingPayments.length === 1
+              ? `Your ${formatMoney(pendingTotal)} ${pendingWord} is on its way — settling over the next few days. You don't need to pay again.`
+              : pendingPayments.length > 1
+                ? `Your ${pendingWord}s totaling ${formatMoney(pendingTotal)} are on their way — settling over the next few days. You don't need to pay again.`
+                : null;
           const fixtureTestable = fixture
             ? myPayments.filter((p) =>
                 ["pending", "processing", "succeeded"].includes(p.status),
@@ -266,6 +300,9 @@ export default async function PayPage({
                 {unit?.unit_label ?? "Your unit"} — balance{" "}
                 {formatMoney(balance)}
               </h2>
+              {pendingNotice ? (
+                <div className="notice info">{pendingNotice}</div>
+              ) : null}
               {balance <= 0 ? (
                 <p className="muted">
                   You are paid up — nothing is owed. Thank you.
