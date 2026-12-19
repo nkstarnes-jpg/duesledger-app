@@ -111,6 +111,65 @@ export async function unmatchLine(associationId: string, formData: FormData) {
   back(associationId, "notice", "Line unmatched — it will show as unexplained until it is matched or set aside.");
 }
 
+export async function addBankLineMatches(
+  associationId: string,
+  formData: FormData,
+) {
+  await requireBoard(associationId);
+  const lineId = String(formData.get("line_id") ?? "");
+  const paymentIds = formData
+    .getAll("payment_id")
+    .map((v) => String(v))
+    .filter(Boolean);
+  const entryIds = formData
+    .getAll("entry_id")
+    .map((v) => String(v))
+    .filter(Boolean);
+  if (!lineId || (paymentIds.length === 0 && entryIds.length === 0)) {
+    back(associationId, "error", "Tick at least one payment or expense to match.");
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("add_bank_line_matches", {
+    p_line_id: lineId,
+    p_payment_ids: paymentIds,
+    p_ledger_entry_ids: entryIds,
+  });
+  if (error) back(associationId, "error", error.message);
+
+  const result = data as { added: number; state: string };
+  refresh(associationId);
+  back(
+    associationId,
+    "notice",
+    result.state === "matched"
+      ? `Matched ${result.added} item(s) — the line is fully explained now.`
+      : `Matched ${result.added} item(s) — the line is partly explained; the rest still needs matching or a note.`,
+  );
+}
+
+export async function removeBankLineMatch(
+  associationId: string,
+  formData: FormData,
+) {
+  await requireBoard(associationId);
+  const matchId = String(formData.get("match_id") ?? "");
+  if (!matchId) back(associationId, "error", "Missing match.");
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("remove_bank_line_match", {
+    p_match_id: matchId,
+  });
+  if (error) back(associationId, "error", error.message);
+
+  refresh(associationId);
+  back(
+    associationId,
+    "notice",
+    "Match removed — that payment or expense is free to match somewhere else.",
+  );
+}
+
 export async function ignoreLine(associationId: string, formData: FormData) {
   await requireBoard(associationId);
   const lineId = String(formData.get("line_id") ?? "");
