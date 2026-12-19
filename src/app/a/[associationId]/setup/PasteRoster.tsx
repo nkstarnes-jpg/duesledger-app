@@ -64,7 +64,9 @@ export default function PasteRoster({ associationId }: { associationId: string }
       {parsed && parsed.rows.length > 0 ? (
         <>
           <p>
-            <span className="badge ok">{parsed.rows.length} units read</span>{" "}
+            <span className="badge ok">
+              {parsed.rows.length} unit{parsed.rows.length === 1 ? "" : "s"} read
+            </span>{" "}
             {errorRows.length > 0 ? (
               <span className="badge error">
                 {errorRows.length} with problems
