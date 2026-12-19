@@ -77,7 +77,7 @@ export default async function AssociationLayout({
               Documents
             </Link>
             <Link className="btn secondary" href={`/a/${associationId}/votes`}>
-              Votes
+              Polls &amp; Votes
             </Link>
             <Link className="btn secondary" href={`/a/${associationId}/expenses`}>
               Expenses
