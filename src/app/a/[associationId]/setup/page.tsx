@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getBoardMembership } from "@/lib/associations";
 import { fixtureMode } from "@/lib/stripe/server";
@@ -76,15 +76,27 @@ export default async function SetupPage({
   };
   const allDone = done.units && done.dues && done.bank;
 
-  // No step asked for: resume at the first unfinished step (or go
-  // home if setup is complete). An explicit step is always honored —
-  // every step can be revisited.
-  let step = Number(sp.step ?? "");
-  if (!Number.isInteger(step) || step < 1 || step > 4) {
-    if (allDone) redirect(`/a/${associationId}`);
-    step = !done.units ? 2 : !done.dues ? 3 : !done.bank ? 4 : 1;
-    if (!sp.step) redirect(`/a/${associationId}/setup?step=${step}`);
-  }
+  // No step asked for: resume at the first unfinished step, rendered
+  // right here. This used to redirect to ?step=N — and anything that
+  // doesn't chase the redirect (a read of the bare /setup URL) got
+  // the app shell with no step in it: navigation only, a blank
+  // wizard. Rendering the step directly makes every state of the
+  // association show its content on the first response. An explicit
+  // step is always honored — every step can be revisited. A finished
+  // association lands on step 4, which is its "all done" screen.
+  const requested = Number(sp.step ?? "");
+  const step =
+    Number.isInteger(requested) && requested >= 1 && requested <= 4
+      ? requested
+      : allDone
+        ? 4
+        : !done.units
+          ? 2
+          : !done.dues
+            ? 3
+            : !done.bank
+              ? 4
+              : 1;
 
   const fixture = fixtureMode();
   const detailsBound = updateAssociationDetails.bind(null, associationId);
