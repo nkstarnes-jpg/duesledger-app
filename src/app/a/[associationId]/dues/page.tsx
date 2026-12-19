@@ -72,6 +72,10 @@ export default async function DuesPage({
     (s, c) => s + (chargeBalances.get(c.id)?.balance ?? 0),
     0,
   );
+  const openFees = owedCharges.reduce(
+    (s, c) => s + (chargeBalances.get(c.id)?.fees ?? 0),
+    0,
+  );
 
   const createScheduleBound = createSchedule.bind(null, associationId);
   const generateBound = generateCharges.bind(null, associationId);
@@ -189,6 +193,9 @@ export default async function DuesPage({
               {formatMoney(openTotal)} still owed across {owedCharges.length}{" "}
               charge{owedCharges.length === 1 ? "" : "s"} (late fees
               included, payments counted).
+              {openFees > 0
+                ? ` Late fees of ${formatMoney(openFees)} have been added to these charges — the table below shows each charge at its dues amount.`
+                : ""}
             </p>
             <table>
               <thead>
