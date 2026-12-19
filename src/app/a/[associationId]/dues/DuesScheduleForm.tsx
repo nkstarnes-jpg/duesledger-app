@@ -6,10 +6,13 @@ import { useState } from "react";
  * The dues form, kept to three money boxes up front: dues per unit,
  * the operating part, and the reserve part (the two parts must add up
  * to the dues — the server checks). The late fee starts as one plain
- * line — "$25.00 after 10 days" — and the Edit button reveals the
- * full set of late-fee fields, prefilled with those same defaults.
- * Whichever way the form is submitted, the field names are exactly
- * the ones createSchedule has always read.
+ * line — "Late fee for a new schedule: $25.00 after 10 days" — and
+ * the Edit button reveals the full set of late-fee fields, prefilled
+ * with those same defaults. This form only ever creates a new
+ * schedule, so the line says so — it is never an existing
+ * schedule's saved rule. Whichever way the form is submitted,
+ * the field names are exactly the ones createSchedule has always
+ * read.
  */
 export default function DuesScheduleForm({
   action,
@@ -109,7 +112,7 @@ export default function DuesScheduleForm({
           <input type="hidden" name="fee_type" value="flat" />
           <input type="hidden" name="fee_amount" value="25.00" />
           <p style={{ margin: "0.75rem 0" }}>
-            Late fee: <strong>$25.00 after 10 days</strong>{" "}
+            Late fee for a new schedule: <strong>$25.00 after 10 days</strong>{" "}
             <button
               type="button"
               className="btn secondary"
