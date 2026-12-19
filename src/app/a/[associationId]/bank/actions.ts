@@ -166,7 +166,7 @@ export async function refreshCache(associationId: string) {
   if (error) back(associationId, "error", error.message);
 
   refresh(associationId);
-  back(associationId, "notice", "Cached balances refreshed from the ledger.");
+  back(associationId, "notice", "Saved balances updated from the books.");
 }
 
 export async function runVerification(associationId: string) {
@@ -183,7 +183,7 @@ export async function runVerification(associationId: string) {
     associationId,
     result.status === "matched" ? "notice" : "error",
     result.status === "matched"
-      ? "Balance verification matched: the cached balances agree with the ledger, fund by fund."
-      : `Balance verification found ${result.funds_mismatched} fund(s) whose cached balance disagrees with the ledger. The ledger is the truth — refresh the cache, and if it recurs, treat it as a bug to report.`,
+      ? "Balance check matched: the saved balances agree with the books, fund by fund."
+      : `Balance check found ${result.funds_mismatched} fund(s) whose saved balance disagrees with the books. The books are the truth — update the saved balances, and if it happens again, treat it as a bug to report.`,
   );
 }
