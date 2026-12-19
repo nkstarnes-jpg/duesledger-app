@@ -1,0 +1,33 @@
+unit,owner_name,email,phone,mailing_address,opening_balance
+Unit 1,  Jamie Alvarez ,jamie.alvarez@example.com,(813) 555-1001,"88 Harbor Lights Dr, Unit 1, Tampa, FL 33611",0
+Unit 2,Betty Kwan,betty.kwan@example.com,813-555-1002,"88 Harbor Lights Dr, Unit 2, Tampa, FL 33611",0.00
+Unit 3,Carlos Mendes,carlos.mendes@example.com,(813) 555-1003,"88 Harbor Lights Dr, Unit 3, Tampa, FL 33611",$0
+Unit 4,Denise O'Neil,denise.oneil@example.com,,"88 Harbor Lights Dr, Unit 4, Tampa, FL 33611",0
+Unit 5,Edward Foss,edward.foss@example.com,(813) 555-1005,"PO Box 441, Tampa, FL 33601",0
+Unit 6,Fatima Rahal,fatima.rahal@example.com,(813) 555-1006,"88 Harbor Lights Dr, Unit 6, Tampa, FL 33611",0
+Unit 7,Greg Halvorsen,greg.halvorsen@example.com,(813) 555-1007,"88 Harbor Lights Dr, Unit 7, Tampa, FL 33611",$250.00
+Unit 8,Hannah Weiss,hannah.weiss@example.com,(813) 555-1008,"88 Harbor Lights Dr, Unit 8, Tampa, FL 33611",0
+Unit 9,Ivan Petrov,ivan.petrov@example.com,(813) 555-1009,"88 Harbor Lights Dr, Unit 9, Tampa, FL 33611",0
+Unit 10,Julia Brandt,julia.brandt@example.com,(813) 555-1010,"88 Harbor Lights Dr, Unit 10, Tampa, FL 33611",0
+Unit 11,Kevin Osei,kevin.osei@example.com,(813) 555-1011,"88 Harbor Lights Dr, Unit 11, Tampa, FL 33611",0
+Unit 12,Laura Benitez,laura.benitez@example.com,(813) 555-1012,"88 Harbor Lights Dr, Unit 12, Tampa, FL 33611","$1,500.00"
+Unit 13,Mark Deluca,mark.deluca@example.com,(813) 555-1013,"88 Harbor Lights Dr, Unit 13, Tampa, FL 33611",0
+Unit 14,Nadia Rahman,,-,"88 Harbor Lights Dr, Unit 14, Tampa, FL 33611",0
+Unit 15,Oscar Lindqvist,oscar.lindqvist@example.com,(813) 555-1015,"88 Harbor Lights Dr, Unit 15, Tampa, FL 33611",0
+Unit 16,Paula Ferreira,paula.ferreira@example.com,(813) 555-1016,"88 Harbor Lights Dr, Unit 16, Tampa, FL 33611",0
+Unit 17,Quentin Marsh,quentin.marsh@example.com,(813) 555-1017,"88 Harbor Lights Dr, Unit 17, Tampa, FL 33611",0
+Unit 18,Rosa Jimenez,rosa.jimenez@example.com,(813) 555-1018,"88 Harbor Lights Dr, Unit 18, Tampa, FL 33611",0
+Unit 19,Stanley Kubiak,stanley.kubiak@example.com,(813) 555-1019,"88 Harbor Lights Dr, Unit 19, Tampa, FL 33611",0
+Unit 20,Teresa Vaughn,teresa.vaughn@example.com,(813) 555-1020,"88 Harbor Lights Dr, Unit 20, Tampa, FL 33611",0
+Unit 21,Umar Sheikh,umar.sheikh@example.com,(813) 555-1021,"88 Harbor Lights Dr, Unit 21, Tampa, FL 33611",0
+Unit 22,Vera Antonova,vera.antonova@example.com,(813) 555-1022,"88 Harbor Lights Dr, Unit 22, Tampa, FL 33611",0
+Unit 23,Walter Boone,walter.boone@example.com,(813) 555-1023,"88 Harbor Lights Dr, Unit 23, Tampa, FL 33611",125.50
+Unit 24,Xenia Papadakis,xenia.papadakis@example.com,(813) 555-1024,"88 Harbor Lights Dr, Unit 24, Tampa, FL 33611",0
+Unit 25,Yusuf Adeyemi,yusuf.adeyemi@example.com,(813) 555-1025,"88 Harbor Lights Dr, Unit 25, Tampa, FL 33611",0
+Unit 26,Zelda Moreau,zelda.moreau@example.com,(813) 555-1026,"88 Harbor Lights Dr, Unit 26, Tampa, FL 33611",0
+Unit 27,Alan Prescott,alan.prescott@example.com,(813) 555-1027,"88 Harbor Lights Dr, Unit 27, Tampa, FL 33611",0
+Unit 28,Brenda Kowalski,brenda.kowalski@example.com,(813) 555-1028,"88 Harbor Lights Dr, Unit 28, Tampa, FL 33611",0
+Unit 29,Chris Novak,chris.novak@example.com,(813) 555-1029,"88 Harbor Lights Dr, Unit 29, Tampa, FL 33611",0
+Unit 30,Dana Whitaker,,-,"88 Harbor Lights Dr, Unit 30, Tampa, FL 33611",0
+Unit 31,Eli Sandoval,eli.sandoval@example.com,(813) 555-1031,"88 Harbor Lights Dr, Unit 31, Tampa, FL 33611",0
+Unit 32,Faye Lindgren,faye.lindgren@example.com,(813) 555-1032,"88 Harbor Lights Dr, Unit 32, Tampa, FL 33611",0

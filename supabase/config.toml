@@ -1,0 +1,33 @@
+# Local Supabase stack for DuesLedger development.
+# Usage:  supabase start   (stack)   ·   supabase db reset  (migrations + seed)
+# The seed (seed.sql) loads the SAMPLE Sunset Palms Condos data.
+
+project_id = "duesledger"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 54322
+major_version = 15
+
+[studio]
+enabled = true
+port = 54323
+
+[auth]
+enabled = true
+site_url = "http://localhost:3000"
+additional_redirect_urls = ["http://localhost:3000"]
+enable_signup = true
+
+[auth.email]
+enable_signup = true
+double_confirm_changes = true
+# Local dev: no confirmation email round-trip. Turn confirmations ON in
+# any hosted project before real users sign up.
+enable_confirmations = false
