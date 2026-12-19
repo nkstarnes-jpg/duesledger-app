@@ -66,9 +66,17 @@ export async function saveBuildingFacts(
   if (error) back(associationId, "error", error.message);
 
   // Re-derive immediately so the board sees the gate open or close.
-  await supabase.rpc("sync_compliance_deadlines", {
-    p_association_id: associationId,
-  });
+  // Same checked pattern as the manual sync above: a failed sync is
+  // surfaced, never swallowed — a silently ignored result here is
+  // what left saved facts off the calendar until someone clicked
+  // "Sync from facts" by hand.
+  const { error: syncError } = await supabase.rpc(
+    "sync_compliance_deadlines",
+    {
+      p_association_id: associationId,
+    },
+  );
+  if (syncError) back(associationId, "error", syncError.message);
   revalidatePath(`/a/${associationId}/compliance`);
   back(associationId, "notice", "Building facts saved and the calendar re-synced.");
 }
