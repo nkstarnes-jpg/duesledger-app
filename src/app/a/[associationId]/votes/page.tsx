@@ -75,8 +75,9 @@ export default async function VotesPage({
         unit&rsquo;s current owner, and the database refuses a second
         ballot. Owners see turnout while a vote is open and the totals
         once it closes; the board can always see who voted and how —
-        that record belongs to the association. Polls &amp; votes here
-        are for informal questions and board-approved votes.
+        that record belongs to the association. For board polls and
+        general owner votes; not for statutory secret-ballot board
+        elections.
       </p>
       {error ? <div className="notice error">{error}</div> : null}
 
