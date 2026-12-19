@@ -40,8 +40,9 @@ export default async function AssociationLayout({
       </h1>
       <p className="muted no-print" style={{ marginTop: 0 }}>
         {association.city ? `${association.city}, ` : ""}
-        {association.state ?? ""} · {association.unit_count} units · your
-        role: {membership.role.replace("_", " ")}
+        {association.state ?? ""} · {association.unit_count} unit
+        {association.unit_count === 1 ? "" : "s"} · your role:{" "}
+        {membership.role.replace("_", " ")}
       </p>
       <div className="btn-row no-print" style={{ marginTop: "0.5rem", marginBottom: "1.5rem" }}>
         {board ? (
