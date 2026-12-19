@@ -44,7 +44,7 @@ export function exportPayloadToZip(payload: ExportPayload): Uint8Array {
     "",
     "Funds:",
     ...payload.funds.map(
-      (f) => `  ${f.name} (${f.fund_type}): $${Number(f.balance).toFixed(2)}`,
+      (f) => `  ${f.name}: $${Number(f.balance).toFixed(2)}`,
     ),
     "",
     `Units: ${payload.units.length}`,
