@@ -37,7 +37,17 @@ export default async function RootLayout({
               <span className="user-email">{user.email}</span>
               <SignOutButton />
             </>
-          ) : null}
+          ) : (
+            <>
+              <div className="spacer" />
+              <nav>
+                <Link href="/login">Sign in</Link>
+              </nav>
+              <Link className="btn lp-signup-btn" href="/signup">
+                Sign up
+              </Link>
+            </>
+          )}
         </header>
         <main className="container">{children}</main>
       </body>

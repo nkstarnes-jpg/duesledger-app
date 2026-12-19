@@ -1,14 +1,15 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import type { Association } from "@/lib/types";
+import PublicFooter from "@/components/PublicFooter";
 
 export default async function HomePage() {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
+
+  if (!user) return <LandingPage />;
 
   const { data } = await supabase
     .from("memberships")
@@ -66,6 +67,320 @@ export default async function HomePage() {
           )}
         </div>
       )}
+    </>
+  );
+}
+
+function LandingPage() {
+  return (
+    <>
+      {/* ============ HERO ============ */}
+      <section className="lp-hero">
+        <div className="lp-hero-photo">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/hero.webp"
+            alt="A Florida condominium community at sunset — palm trees, a resort pool, and mid-rise condo buildings"
+          />
+          <div className="lp-hero-overlay">
+            <span className="lp-hero-name">DuesLedger</span>
+            <span className="lp-hero-tag">
+              Dues, books, and deadlines — handled.
+            </span>
+          </div>
+        </div>
+
+        <div className="lp-hero-inner">
+          <div>
+            <p className="lp-eyebrow">
+              For self-managed condo &amp; HOA boards · 25–60 units
+            </p>
+            <h1 className="lp-h1">
+              Collect dues online. Keep the funds separate. Stay ahead of the
+              deadlines.
+            </h1>
+            <p className="lp-lede">
+              DuesLedger is one plain tool for the volunteer board: monthly
+              dues by bank payment, operating and reserve money that never get
+              mixed, the owner-records portal Florida now requires — and a
+              clean export, so the next treasurer never starts from a shoebox.
+            </p>
+            <div className="lp-actions">
+              <Link className="btn lp-btn-lg" href="/signup">
+                Start your pilot
+              </Link>
+              <Link className="btn secondary lp-btn-lg" href="#pricing">
+                See the $39 flat price
+              </Link>
+            </div>
+            <p className="lp-note">
+              $39/month flat · No per-unit pricing · No add-ons that switch on
+              later
+            </p>
+          </div>
+
+          <aside className="lp-sample-card" aria-label="Sample board dashboard">
+            <div className="lp-sample-head">
+              <span className="lp-sample-title">
+                Sunset Palms Condos — Board view
+              </span>
+              <span className="lp-sample-badge">Sample</span>
+            </div>
+            <div className="lp-fund-row">
+              <div className="lp-fund">
+                <span className="lp-fund-label">Operating fund</span>
+                <span className="lp-fund-amount">$12,840</span>
+              </div>
+              <div className="lp-fund">
+                <span className="lp-fund-label">Reserve fund</span>
+                <span className="lp-fund-amount">$38,250</span>
+                <span className="lp-fund-sub">62% funded</span>
+              </div>
+            </div>
+            <div
+              className="lp-meter"
+              role="img"
+              aria-label="Reserve fund is 62 percent funded"
+            >
+              <span className="lp-meter-fill" style={{ width: "62%" }} />
+            </div>
+            <ul className="lp-sample-list">
+              <li>
+                <span className="lp-dot lp-dot-ok" /> December dues — 29 of 32
+                units paid
+              </li>
+              <li>
+                <span className="lp-dot lp-dot-warn" /> 3 units late — reminders
+                already sent
+              </li>
+              <li>
+                <span className="lp-dot lp-dot-info" /> Reserve study — due in
+                47 days
+              </li>
+              <li>
+                <span className="lp-dot lp-dot-ok" /> Owner records — all posted
+                within 30 days
+              </li>
+            </ul>
+            <p className="lp-sample-foot">
+              Sample association, shown so you can see the shape of it — not a
+              live account.
+            </p>
+          </aside>
+        </div>
+      </section>
+
+      {/* ============ PAIN ============ */}
+      <section className="lp-section">
+        <h2 className="lp-h2">Sound familiar?</h2>
+        <div className="lp-grid lp-grid-3">
+          <div className="lp-tile">
+            <h3>Dues by check and shoebox</h3>
+            <p>
+              Monthly dues chased by paper check, spreadsheet, and reminder
+              texts — and a late list that lives in the treasurer&rsquo;s head.
+            </p>
+          </div>
+          <div className="lp-tile">
+            <h3>Two kinds of money, one account</h3>
+            <p>
+              Operating money pays the bills. Reserve money is legally set
+              aside for the roof and the big repairs. Mixed together, neither
+              number means anything.
+            </p>
+          </div>
+          <div className="lp-tile">
+            <h3>Records owners can&rsquo;t see</h3>
+            <p>
+              Since January 1, 2026, Florida condo associations with 25 or
+              more units must keep specified official records on a website or
+              app for owners. Most small boards are still working out of a
+              filing cabinet.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* ============ FEATURES ============ */}
+      <section className="lp-section" id="features">
+        <h2 className="lp-h2">What DuesLedger does</h2>
+        <div className="lp-grid lp-grid-2">
+          <div className="lp-tile">
+            <h3>Dues collected, late list clear</h3>
+            <p>
+              Owners pay monthly or quarterly dues by bank payment, with
+              automatic reminders before and after the due date. You see who
+              paid, who&rsquo;s late, and how late — on one screen.
+              Bank-payment processing is passed through at the
+              processor&rsquo;s actual cost and shown to the owner before they
+              pay. We don&rsquo;t mark it up. A $250 dues payment costs the
+              owner $2 — disclosed before they pay, never a surprise.
+            </p>
+          </div>
+          <div className="lp-tile">
+            <h3>Operating and reserve, kept separate</h3>
+            <p>
+              Every dues payment splits into the two funds by your budget, and
+              the software — not the treasurer&rsquo;s discipline — keeps them
+              apart. The reserve fund shows a percent-funded number, so any
+              board member can explain the balances in one screen.
+            </p>
+          </div>
+          <div className="lp-tile">
+            <h3>The owner-records portal</h3>
+            <p>
+              Minutes, budgets, financials, rules, and insurance in a protected
+              owner-only section — with the posting date tracked for every
+              record, so nothing quietly goes stale past Florida&rsquo;s 30-day
+              posting window.
+            </p>
+          </div>
+          <div className="lp-tile">
+            <h3>Deadlines, before they&rsquo;re emergencies</h3>
+            <p>
+              Annual meeting, budget adoption, state filings, insurance
+              renewal — and for buildings three stories or taller, reserve-study
+              and milestone-inspection dates — tracked against your
+              association&rsquo;s own dates, with warnings while there&rsquo;s
+              still time.
+            </p>
+          </div>
+          <div className="lp-tile">
+            <h3>Resale packet in one click</h3>
+            <p>
+              When a unit sells, the packet your board owes the buyer is
+              generated from the live books — balances, dues, and fees — instead
+              of two weeks of panic and photocopies.
+            </p>
+          </div>
+          <div className="lp-tile">
+            <h3>A handover that isn&rsquo;t a shoebox</h3>
+            <p>
+              One click exports everything — units, owners, ledger, balances,
+              documents, deadlines — in ordinary files. When the treasurer
+              changes, the association&rsquo;s records don&rsquo;t walk out
+              the door with them. And if you ever leave DuesLedger, you take
+              everything with you.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* ============ PRICING ============ */}
+      <section className="lp-section" id="pricing">
+        <div className="lp-pricing-inner">
+          <div>
+            <h2 className="lp-h2">One price. Everything in.</h2>
+            <p>
+              No per-unit tiers that grow with your association. No feature
+              that turns itself on in month four. No per-payment skim on your
+              owners&rsquo; dues. The price is the price.
+            </p>
+            <ul className="lp-check-list">
+              <li>Dues collection with automatic reminders</li>
+              <li>Two-fund books with percent-funded reserve view</li>
+              <li>Owner-records portal with posting-date tracking</li>
+              <li>Deadline calendar for your association&rsquo;s dates</li>
+              <li>Resale packets generated from the books</li>
+              <li>Full export of everything, any time</li>
+            </ul>
+          </div>
+          <div className="lp-price-card">
+            <span className="lp-price-amount">$39</span>
+            <span className="lp-price-per">per month, per association</span>
+            <span className="lp-price-flat">
+              Flat. That&rsquo;s the whole price list.
+            </span>
+            <Link className="btn lp-btn-light lp-btn-block" href="/signup">
+              Start your pilot
+            </Link>
+            <p className="lp-price-note">
+              Payment processing passed through at actual cost, shown before
+              the owner pays.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* ============ PILOT ============ */}
+      <section className="lp-section" id="pilot">
+        <h2 className="lp-h2">The founding pilot</h2>
+        <p className="lp-section-lede">
+          DuesLedger is opening a small number of founding pilot spots for
+          self-managed Florida condominium associations of 25–60 units. This is
+          a pilot, not a finished national launch — and that&rsquo;s the deal
+          in your favor:
+        </p>
+        <div className="lp-grid lp-grid-3">
+          <div className="lp-tile">
+            <h3>We move you in, free</h3>
+            <p>
+              The founder personally imports your owner list and opening
+              balances from your spreadsheets, and checks the first dues run
+              with you. Your setup is a phone call, not a project.
+            </p>
+          </div>
+          <div className="lp-tile">
+            <h3>Six months at $39/month</h3>
+            <p>
+              Cancel anytime. If you leave, you export everything — your
+              records were never hostage.
+            </p>
+          </div>
+          <div className="lp-tile">
+            <h3>A human answers</h3>
+            <p>
+              At this size, the founder is the support desk. Problems get fixed
+              by the person who built it.
+            </p>
+          </div>
+        </div>
+        <div className="btn-row">
+          <Link className="btn lp-btn-lg" href="/signup">
+            Start your pilot
+          </Link>
+        </div>
+      </section>
+
+      {/* ============ TRUST / LEGAL LINES ============ */}
+      <section className="lp-section">
+        <h2 className="lp-h2">How your money and records are handled</h2>
+        <div className="lp-grid lp-grid-2">
+          <div className="lp-tile">
+            <h3>We never hold your money</h3>
+            <p>
+              Dues go from the owner straight to your association&rsquo;s own
+              bank account through our payment processor, Stripe. Payments run
+              through Stripe Connect and your association is the merchant of
+              record. DuesLedger never holds, pools, or routes association
+              funds.
+            </p>
+          </div>
+          <div className="lp-tile">
+            <h3>Software, not a management company</h3>
+            <p>
+              DuesLedger is software and setup help only. We are not a
+              community association manager, property manager, or accounting
+              firm, and the app does not give legal advice. Your board keeps
+              its own responsibilities — the tool tracks, reminds, and
+              generates paperwork from your books.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* ============ CONTACT ============ */}
+      <section className="lp-section" id="contact">
+        <h2 className="lp-h2">Contact &amp; support</h2>
+        <p className="lp-section-lede">
+          Support is by email, and a human answers — at pilot size, the
+          founder is the support desk. Boards in the pilot get the support
+          address when they sign up.
+          {/* Support email address to be added here once provisioned. */}
+        </p>
+      </section>
+
+      <PublicFooter />
     </>
   );
 }

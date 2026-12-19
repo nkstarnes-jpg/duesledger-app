@@ -283,6 +283,436 @@ ul.problem-list {
   margin: 3rem auto;
 }
 
+/* ---------- Public landing page (/, /privacy, /terms) ----------
+   Ported from the static duesledger.com landing page (site/style.css in
+   the workspace) into the app's own stylesheet and palette. Classes are
+   lp- prefixed so nothing collides with the signed-in app styles. */
+
+.topbar .lp-signup-btn {
+  padding: 0.4rem 0.95rem;
+  font-size: 0.92rem;
+  background: #fff;
+  color: var(--navy);
+  border-color: #fff;
+}
+
+.topbar .lp-signup-btn:hover {
+  background: #eef3f8;
+}
+
+.lp-hero-photo {
+  position: relative;
+  line-height: 0;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.lp-hero-photo img {
+  width: 100%;
+  height: 340px;
+  object-fit: cover;
+  object-position: center 62%;
+  display: block;
+}
+
+.lp-hero-overlay {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 56px 20px 20px;
+  background: linear-gradient(
+    to top,
+    rgba(13, 42, 71, 0.8),
+    rgba(13, 42, 71, 0)
+  );
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  line-height: 1.25;
+}
+
+.lp-hero-name {
+  color: #fff;
+  font-size: 2.9rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  text-shadow: 0 2px 14px rgba(13, 42, 71, 0.45);
+}
+
+.lp-hero-tag {
+  color: #eaf1f8;
+  font-size: 1.15rem;
+  font-weight: 600;
+  text-shadow: 0 1px 8px rgba(13, 42, 71, 0.5);
+}
+
+.lp-hero-inner {
+  display: grid;
+  grid-template-columns: 1.05fr 0.95fr;
+  gap: 2.5rem;
+  align-items: center;
+  padding-top: 2.25rem;
+}
+
+.lp-eyebrow {
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--accent);
+  margin: 0 0 0.9rem;
+}
+
+.lp-h1 {
+  font-size: 2.3rem;
+  line-height: 1.2;
+  color: var(--navy-dark);
+  margin: 0 0 1rem;
+}
+
+.lp-lede {
+  font-size: 1.1rem;
+  max-width: 34em;
+}
+
+.lp-actions {
+  display: flex;
+  gap: 0.85rem;
+  flex-wrap: wrap;
+  margin: 1.4rem 0 0.75rem;
+}
+
+.lp-btn-lg {
+  padding: 0.8rem 1.5rem;
+  font-size: 1.02rem;
+  border-radius: 8px;
+}
+
+.lp-note {
+  color: var(--muted);
+  font-size: 0.92rem;
+  margin: 0;
+}
+
+.lp-sample-card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 12px 32px rgba(18, 53, 91, 0.1);
+  padding: 1.4rem 1.4rem 1rem;
+}
+
+.lp-sample-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1rem;
+}
+
+.lp-sample-title {
+  font-weight: 700;
+  color: var(--navy-dark);
+  font-size: 0.97rem;
+}
+
+.lp-sample-badge {
+  background: var(--warn-bg);
+  color: #6d5510;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.lp-fund-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.85rem;
+}
+
+.lp-fund {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 0.7rem 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.lp-fund-label {
+  font-size: 0.78rem;
+  color: var(--muted);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.lp-fund-amount {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--navy-dark);
+}
+
+.lp-fund-sub {
+  font-size: 0.85rem;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.lp-meter {
+  height: 8px;
+  background: var(--line);
+  border-radius: 999px;
+  margin: 0.85rem 0 0.4rem;
+  overflow: hidden;
+}
+
+.lp-meter-fill {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  border-radius: 999px;
+}
+
+.lp-sample-list {
+  list-style: none;
+  margin: 0.75rem 0 0.5rem;
+  padding: 0;
+}
+
+.lp-sample-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.45rem 0;
+  font-size: 0.94rem;
+  border-top: 1px solid var(--line);
+}
+
+.lp-sample-list li:first-child {
+  border-top: none;
+}
+
+.lp-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.lp-dot-ok {
+  background: var(--accent);
+}
+
+.lp-dot-warn {
+  background: #b7791f;
+}
+
+.lp-dot-info {
+  background: var(--navy);
+}
+
+.lp-sample-foot {
+  font-size: 0.82rem;
+  color: var(--muted);
+  margin: 0.4rem 0 0;
+}
+
+.lp-section {
+  padding: 2.75rem 0 0.5rem;
+}
+
+.lp-h2 {
+  font-size: 1.75rem;
+  color: var(--navy-dark);
+  margin: 0 0 1.3rem;
+}
+
+.lp-section-lede {
+  font-size: 1.05rem;
+  max-width: 46em;
+}
+
+.lp-grid {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.lp-grid-3 {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.lp-grid-2 {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.lp-tile {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 1.5rem;
+}
+
+.lp-tile h3 {
+  font-size: 1.15rem;
+  color: var(--navy-dark);
+  margin: 0 0 0.5rem;
+}
+
+.lp-tile p {
+  margin: 0;
+  font-size: 0.97rem;
+}
+
+.lp-pricing-inner {
+  display: grid;
+  grid-template-columns: 1.1fr 0.9fr;
+  gap: 2.5rem;
+  align-items: center;
+}
+
+.lp-check-list {
+  list-style: none;
+  padding: 0;
+  margin: 1.1rem 0 0;
+}
+
+.lp-check-list li {
+  padding: 0.45rem 0 0.45rem 1.9rem;
+  position: relative;
+  font-size: 1rem;
+}
+
+.lp-check-list li::before {
+  content: "✓";
+  position: absolute;
+  left: 0;
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.lp-price-card {
+  background: var(--navy);
+  color: #fff;
+  border-radius: 12px;
+  padding: 2.1rem 1.9rem;
+  text-align: center;
+  box-shadow: 0 12px 32px rgba(18, 53, 91, 0.22);
+}
+
+.lp-price-amount {
+  display: block;
+  font-size: 3.6rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.lp-price-per {
+  display: block;
+  font-size: 1rem;
+  margin-top: 0.5rem;
+  color: #cfe0f2;
+}
+
+.lp-price-flat {
+  display: block;
+  font-size: 0.95rem;
+  margin: 0.9rem 0 1.4rem;
+  font-weight: 600;
+}
+
+.lp-btn-light {
+  background: #fff;
+  color: var(--navy);
+  border-color: #fff;
+}
+
+.lp-btn-light:hover {
+  background: #eef3f8;
+}
+
+.lp-btn-block {
+  display: block;
+  text-align: center;
+  width: 100%;
+  padding: 0.8rem 1.5rem;
+  font-size: 1.02rem;
+  border-radius: 8px;
+}
+
+.lp-price-note {
+  font-size: 0.85rem;
+  color: #cfe0f2;
+  margin: 0.9rem 0 0;
+}
+
+.lp-legal {
+  max-width: 760px;
+}
+
+.lp-legal h1 {
+  color: var(--navy-dark);
+}
+
+.lp-legal h2 {
+  color: var(--navy-dark);
+  font-size: 1.25rem;
+  margin-top: 1.75rem;
+}
+
+.lp-footer {
+  margin-top: 3.5rem;
+  border-top: 1px solid var(--line);
+  padding-top: 1.5rem;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.lp-footer-links {
+  display: flex;
+  gap: 1.5rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.85rem;
+  font-weight: 600;
+}
+
+.lp-footer-copy {
+  margin-bottom: 0;
+}
+
+@media (max-width: 860px) {
+  .lp-hero-inner,
+  .lp-pricing-inner {
+    grid-template-columns: 1fr;
+  }
+
+  .lp-grid-3,
+  .lp-grid-2 {
+    grid-template-columns: 1fr;
+  }
+
+  .lp-h1 {
+    font-size: 1.9rem;
+  }
+
+  .lp-hero-photo img {
+    height: 240px;
+  }
+
+  .lp-hero-name {
+    font-size: 2.2rem;
+  }
+
+  .lp-hero-tag {
+    font-size: 1rem;
+  }
+}
+
 /* Print: the treasurer packet is the document a treasurer hands to an
    auditor, a bank, or the next treasurer — on paper it must be the
    packet and nothing else. */
