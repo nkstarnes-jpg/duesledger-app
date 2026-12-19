@@ -250,8 +250,8 @@ export default async function DelinquencyPage({
                         <br />
                         <span className="small muted">
                           {eligibleFees === 1
-                            ? "A late fee can be applied to this charge."
-                            : "A late fee can be applied to these charges."}
+                            ? "This charge is past its grace period — the button below can apply its late fee (it applies to every charge that&rsquo;s due one)."
+                            : "These charges are past their grace period — the button below can apply their late fees (it applies to every charge that&rsquo;s due one)."}
                         </span>
                       </>
                     ) : null}
