@@ -1,12 +1,24 @@
 import { NextResponse } from "next/server";
 import type Stripe from "stripe";
-import { getStripe, webhookSecret } from "@/lib/stripe/server";
+import {
+  connectWebhookSecret,
+  getStripe,
+  platformWebhookSecret,
+} from "@/lib/stripe/server";
 import { createServiceClient } from "@/lib/supabase/service";
 import { applyPaymentTransition, syncConnectStatus } from "@/lib/stripe/connect";
+import {
+  subscriptionInterval,
+  subscriptionIsFounding,
+  subscriptionPeriodEnd,
+  subscriptionTrialEnd,
+} from "@/lib/stripe/billing";
 import { plainFailureReason } from "@/lib/stripe/failure-reasons";
 import type { PaymentStatus } from "@/lib/types";
 
-// Stripe webhook endpoint (Connect events).
+// Stripe webhook endpoint — two families share it:
+//   Connect events (dues money; event.account set) → dispatch()
+//   Platform events ($39 subscription; no account) → dispatchPlatform()
 //
 // Idempotency is layered, on purpose:
 //   1. The raw event is recorded in stripe_events, whose primary key
@@ -41,8 +53,18 @@ async function markEvent(
 }
 
 export async function POST(req: Request) {
-  const secret = webhookSecret();
-  if (!secret) {
+  // Two webhook families share this route (the middleware exemption
+  // already covers the path):
+  //   Connect events — dues money on associations' own accounts,
+  //     signed with STRIPE_CONNECT_WEBHOOK_SECRET, carry event.account.
+  //   Platform events — the $39 subscription on DuesLedger's own
+  //     account, signed with STRIPE_WEBHOOK_SECRET, no event.account.
+  // Verification tries each configured secret; the family is then
+  // decided by event.account, never by which secret happened to match.
+  const secrets = [connectWebhookSecret(), platformWebhookSecret()].filter(
+    (s): s is string => Boolean(s),
+  );
+  if (secrets.length === 0) {
     // Fixture mode: no keys, no signed webhooks. The pay screen's
     // clearly-labeled test buttons drive the same state machine.
     return NextResponse.json(
@@ -57,10 +79,16 @@ export async function POST(req: Request) {
   }
 
   const rawBody = await req.text();
-  let event: Stripe.Event;
-  try {
-    event = getStripe().webhooks.constructEvent(rawBody, signature, secret);
-  } catch {
+  let event: Stripe.Event | null = null;
+  for (const secret of secrets) {
+    try {
+      event = getStripe().webhooks.constructEvent(rawBody, signature, secret);
+      break;
+    } catch {
+      // Try the next family's secret.
+    }
+  }
+  if (!event) {
     return NextResponse.json({ error: "Invalid signature." }, { status: 400 });
   }
 
@@ -111,7 +139,11 @@ export async function POST(req: Request) {
 
   // --- Dispatch. ------------------------------------------------------------
   try {
-    await dispatch(db, event, connectAccountId);
+    if (connectAccountId) {
+      await dispatch(db, event, connectAccountId);
+    } else {
+      await dispatchPlatform(db, event);
+    }
     return NextResponse.json({ received: true });
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
@@ -273,6 +305,120 @@ async function dispatch(
           await syncConnectStatus(db, assoc.id as string, connectAccountId);
         }
       }
+      await markEvent(db, event.id, "processed");
+      return;
+    }
+
+    default:
+      await markEvent(db, event.id, "ignored");
+  }
+}
+
+// --- Platform billing dispatch (Stage 2). -----------------------------------
+//
+// The $39 subscription lives on DuesLedger's own Stripe account, so its
+// events carry no event.account. All state changes funnel into the
+// service-only set_subscription_from_stripe RPC, which maps Stripe's
+// status onto the subscription_status enum and mirrors it onto
+// associations.subscription_status. Unknown subscriptions are ignored
+// (recorded, never an error): the platform account can carry objects
+// this app did not create.
+
+async function syncSubscription(
+  db: ReturnType<typeof createServiceClient>,
+  event: Stripe.Event,
+  sub: Stripe.Subscription,
+  statusOverride?: string,
+) {
+  const { data, error } = await db.rpc("set_subscription_from_stripe", {
+    p_stripe_status: statusOverride ?? sub.status,
+    p_stripe_subscription_id: sub.id,
+    p_stripe_customer_id:
+      typeof sub.customer === "string" ? sub.customer : sub.customer.id,
+    p_association_id: sub.metadata?.association_id ?? null,
+    p_billing_interval: subscriptionInterval(sub),
+    p_current_period_end: subscriptionPeriodEnd(sub),
+    p_trial_end: subscriptionTrialEnd(sub),
+    p_founding_board: subscriptionIsFounding(sub),
+  });
+  if (error) {
+    throw new Error(`set_subscription_from_stripe failed: ${error.message}`);
+  }
+  const verdict = data as { applied?: boolean } | null;
+  await markEvent(
+    db,
+    event.id,
+    verdict?.applied ? "processed" : "ignored",
+    verdict?.applied ? undefined : "No matching subscription row.",
+  );
+}
+
+async function dispatchPlatform(
+  db: ReturnType<typeof createServiceClient>,
+  event: Stripe.Event,
+) {
+  switch (event.type) {
+    case "customer.subscription.created":
+    case "customer.subscription.updated":
+    case "customer.subscription.deleted": {
+      const sub = event.data.object as Stripe.Subscription;
+      await syncSubscription(
+        db,
+        event,
+        sub,
+        event.type === "customer.subscription.deleted"
+          ? "canceled"
+          : undefined,
+      );
+      return;
+    }
+
+    case "invoice.paid":
+    case "invoice.payment_failed": {
+      const invoice = event.data.object as Stripe.Invoice;
+      const subId =
+        (invoice as unknown as { subscription?: string | null })
+          .subscription ??
+        (invoice as unknown as {
+          parent?: { subscription_details?: { subscription?: string } };
+        }).parent?.subscription_details?.subscription ??
+        null;
+      if (!subId) {
+        await markEvent(db, event.id, "ignored", "Invoice has no subscription.");
+        return;
+      }
+      const { data: row } = await db
+        .from("subscriptions")
+        .select("stripe_customer_id")
+        .eq("stripe_subscription_id", subId)
+        .maybeSingle();
+      if (!row) {
+        await markEvent(db, event.id, "ignored", "No matching subscription row.");
+        return;
+      }
+      // Fetch the subscription itself so the sync carries the full
+      // current state, with the invoice outcome as the status signal:
+      // a paid invoice confirms active; a failed one means past_due.
+      const sub = await getStripe().subscriptions.retrieve(subId);
+      await syncSubscription(
+        db,
+        event,
+        sub,
+        event.type === "invoice.payment_failed"
+          ? "past_due"
+          : sub.status === "trialing"
+            ? "trialing"
+            : "active",
+      );
+      return;
+    }
+
+    case "checkout.session.completed": {
+      // Platform checkout for a subscription: the subscription events
+      // carry the state; this one only needs recording. A session with
+      // a payment_id in metadata belongs to the Connect dues flow and
+      // never arrives here (it carries event.account) — but if one
+      // ever did, it is ignored rather than mishandled.
       await markEvent(db, event.id, "processed");
       return;
     }
