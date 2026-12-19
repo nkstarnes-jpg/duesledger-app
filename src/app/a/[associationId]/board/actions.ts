@@ -111,3 +111,65 @@ export async function cancelInvite(associationId: string, formData: FormData) {
   revalidatePath(`/a/${associationId}/board`);
   back(associationId, "notice", "Invite cancelled.");
 }
+
+export async function removeBoardMember(
+  associationId: string,
+  formData: FormData,
+) {
+  const membership = await requireBoard(associationId);
+  const membershipId = String(formData.get("membership_id") ?? "");
+  if (!membershipId) back(associationId, "error", "Missing board member.");
+
+  const supabase = await createClient();
+
+  const { data: targetData } = await supabase
+    .from("memberships")
+    .select("id, user_id")
+    .eq("id", membershipId)
+    .eq("association_id", associationId)
+    .maybeSingle();
+  const target = targetData as { id: string; user_id: string } | null;
+  if (!target) {
+    back(associationId, "error", "That person is no longer on the board list.");
+  }
+  if (target.user_id === membership.user_id) {
+    back(
+      associationId,
+      "error",
+      "You cannot remove yourself — another board member has to do that.",
+    );
+  }
+
+  const { data: profileData } = await supabase
+    .from("profiles")
+    .select("email, full_name")
+    .eq("id", target.user_id)
+    .maybeSingle();
+  const profile = profileData as {
+    email: string;
+    full_name: string;
+  } | null;
+  const name = profile?.full_name || profile?.email || "That board member";
+
+  // The delete runs under the memberships_delete_board RLS policy
+  // (board members only), and the never-zero-board-admins trigger
+  // refuses to remove the last board member — its message is turned
+  // into plain words below, never shown raw.
+  const { error } = await supabase
+    .from("memberships")
+    .delete()
+    .eq("id", membershipId)
+    .eq("association_id", associationId);
+  if (error) {
+    back(
+      associationId,
+      "error",
+      error.message.includes("must keep at least one board member")
+        ? `${name} is the last board member, and the board must always keep at least one. Add someone else first, then remove them.`
+        : error.message,
+    );
+  }
+
+  revalidatePath(`/a/${associationId}/board`);
+  back(associationId, "notice", `${name} removed from the board.`);
+}
