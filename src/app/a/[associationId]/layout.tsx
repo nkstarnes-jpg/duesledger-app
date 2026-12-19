@@ -44,73 +44,32 @@ export default async function AssociationLayout({
         role: {membership.role.replace("_", " ")}
       </p>
       <div className="btn-row no-print" style={{ marginTop: "0.5rem", marginBottom: "1.5rem" }}>
-        <Link className="btn secondary" href={`/a/${associationId}`}>
-          Dashboard
-        </Link>
         {board ? (
           <>
-            <Link className="btn secondary" href={`/a/${associationId}/roster`}>
-              Roster
+            <Link className="btn secondary" href={`/a/${associationId}`}>
+              Home
             </Link>
-            <Link className="btn secondary" href={`/a/${associationId}/import`}>
-              Import roster
+            <Link className="btn secondary" href={`/a/${associationId}/roster`}>
+              People
             </Link>
             <Link className="btn secondary" href={`/a/${associationId}/dues`}>
               Dues
             </Link>
-            <Link className="btn secondary" href={`/a/${associationId}/payments`}>
-              Payments
-            </Link>
-            <Link className="btn secondary" href={`/a/${associationId}/delinquency`}>
-              Delinquency
-            </Link>
-            <Link className="btn secondary" href={`/a/${associationId}/reserves`}>
-              Reserves
-            </Link>
-            <Link className="btn secondary" href={`/a/${associationId}/bank`}>
-              Bank
-            </Link>
-            <Link className="btn secondary" href={`/a/${associationId}/packet`}>
-              Packet
+            <Link className="btn secondary" href={`/a/${associationId}/expenses`}>
+              Money out
             </Link>
             <Link className="btn secondary" href={`/a/${associationId}/documents`}>
-              Documents
+              Papers
             </Link>
-            <Link className="btn secondary" href={`/a/${associationId}/votes`}>
-              Polls &amp; Votes
-            </Link>
-            <Link className="btn secondary" href={`/a/${associationId}/expenses`}>
-              Expenses
-            </Link>
-            <Link className="btn secondary" href={`/a/${associationId}/compliance`}>
-              Compliance
-            </Link>
-            <Link className="btn secondary" href={`/a/${associationId}/resale`}>
-              Resale
-            </Link>
-            <Link className="btn secondary" href={`/a/${associationId}/projects`}>
-              Projects
-            </Link>
-            <Link className="btn secondary" href={`/a/${associationId}/announcements`}>
-              Announcements
-            </Link>
-            <Link className="btn secondary" href={`/a/${associationId}/export`}>
-              Export
-            </Link>
-            <Link className="btn secondary" href={`/a/${associationId}/billing`}>
-              Billing
-            </Link>
-            <Link className="btn secondary" href={`/a/${associationId}/close`}>
-              Close
+            <Link className="btn secondary" href={`/a/${associationId}/more`}>
+              More
             </Link>
           </>
-        ) : null}
-        <Link className="btn secondary" href={`/a/${associationId}/portal`}>
-          My portal
-        </Link>
-        <Link className="btn secondary" href={`/a/${associationId}/pay`}>
-          Pay dues
-        </Link>
+        ) : (
+          <Link className="btn secondary" href={`/a/${associationId}/pay`}>
+            Pay dues
+          </Link>
+        )}
       </div>
       {children}
       <p className="small muted no-print" style={{ marginTop: "2rem" }}>
