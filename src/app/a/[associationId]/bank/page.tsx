@@ -183,17 +183,18 @@ export default async function BankPage({
         <h2>Balances: bank statement vs. the books</h2>
         <p className="muted small">
           Balances are always derived from the immutable ledger. The
-          cache is only a mirror for fast reads — verification recomputes
-          every fund from the ledger and reports any cache row that
-          disagrees. The ledger wins, always.
+          saved balance is a copy kept for speed. A verification run
+          works every fund out again from the ledger itself and flags
+          any saved balance that no longer matches. The ledger wins,
+          always.
         </p>
         <table>
           <thead>
             <tr>
               <th>Fund</th>
               <th>Ledger balance</th>
-              <th>Cached balance</th>
-              <th>Cache refreshed</th>
+              <th>Saved balance</th>
+              <th>Last checked</th>
               <th></th>
             </tr>
           </thead>
@@ -206,23 +207,25 @@ export default async function BankPage({
                 Math.abs(toNumber(cache.cached_balance) - ledger) > 0.001;
               return (
                 <tr key={f.id} className={differs ? "row-error" : undefined}>
-                  <td>
-                    {f.name} <span className="muted">({f.fund_type})</span>
-                  </td>
+                  <td>{f.name}</td>
                   <td>{formatMoney(ledger)}</td>
                   <td>
                     {cache ? (
                       formatMoney(cache.cached_balance)
                     ) : (
-                      <span className="muted">not cached yet</span>
+                      <span className="muted">not saved yet</span>
                     )}
                   </td>
                   <td>
-                    {cache ? cache.refreshed_at.slice(0, 16).replace("T", " ") : "—"}
+                    {cache
+                      ? new Date(cache.refreshed_at).toLocaleString("en-US", {
+                          timeZoneName: "short",
+                        })
+                      : "—"}
                   </td>
                   <td>
                     {differs ? (
-                      <span className="badge error">Cache disagrees</span>
+                      <span className="badge error">Saved balance disagrees</span>
                     ) : cache ? (
                       <span className="badge ok">Agrees</span>
                     ) : null}
@@ -246,7 +249,12 @@ export default async function BankPage({
             </span>{" "}
             · {lastVerification.funds_checked} fund(s) checked,{" "}
             {lastVerification.funds_mismatched} mismatched ·{" "}
-            {lastVerification.created_at.slice(0, 16).replace("T", " ")}
+            {lastVerification.created_at
+              ? new Date(lastVerification.created_at).toLocaleString(
+                  "en-US",
+                  { timeZoneName: "short" },
+                )
+              : ""}
           </p>
         ) : (
           <p className="muted small">No verification run yet.</p>
@@ -254,12 +262,12 @@ export default async function BankPage({
         <div className="btn-row">
           <form action={refreshBound}>
             <button className="btn secondary" type="submit">
-              Refresh cache from ledger
+              Update saved balances from the books
             </button>
           </form>
           <form action={verifyBound}>
             <button className="btn" type="submit">
-              Run balance verification
+              Check the balances against the books
             </button>
           </form>
         </div>
@@ -448,7 +456,11 @@ export default async function BankPage({
               <tbody>
                 {runs.map((r) => (
                   <tr key={r.id}>
-                    <td>{r.created_at.slice(0, 16).replace("T", " ")}</td>
+                    <td>
+                      {new Date(r.created_at).toLocaleString("en-US", {
+                        timeZoneName: "short",
+                      })}
+                    </td>
                     <td>
                       {r.period_from ?? "…"} → {r.period_to ?? "…"}
                     </td>
