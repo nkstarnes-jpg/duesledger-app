@@ -3,7 +3,13 @@ import { createClient } from "@/lib/supabase/server";
 import { getBoardMembership } from "@/lib/associations";
 import { formatMoney, toNumber } from "@/lib/format";
 import type { Owner, Unit, UnitBalance } from "@/lib/types";
-import { addOwner, addUnit, endOwnership, updateOwner } from "./actions";
+import {
+  addOwner,
+  addUnit,
+  endOwnership,
+  markCheckReceived,
+  updateOwner,
+} from "./actions";
 
 export default async function RosterPage({
   params,
@@ -53,6 +59,8 @@ export default async function RosterPage({
   const addOwnerBound = addOwner.bind(null, associationId);
   const updateOwnerBound = updateOwner.bind(null, associationId);
   const endOwnershipBound = endOwnership.bind(null, associationId);
+  const checkBound = markCheckReceived.bind(null, associationId);
+  const today = new Date().toISOString().slice(0, 10);
 
   return (
     <>
@@ -93,6 +101,51 @@ export default async function RosterPage({
                   <td>{owner?.phone ?? <span className="muted">—</span>}</td>
                   <td>{formatMoney(balance)}</td>
                   <td>
+                    {balance > 0 ? (
+                      <details>
+                        <summary>Check received</summary>
+                        <form action={checkBound}>
+                          <input type="hidden" name="unit_id" value={unit.id} />
+                          <label>
+                            Amount
+                            <input
+                              type="number"
+                              name="amount"
+                              step="0.01"
+                              min="0.01"
+                              required
+                              defaultValue={balance.toFixed(2)}
+                            />
+                          </label>
+                          <label>
+                            Date received
+                            <input
+                              type="date"
+                              name="received_on"
+                              defaultValue={today}
+                            />
+                          </label>
+                          <label>
+                            Check # (optional)
+                            <input type="text" name="check_number" />
+                          </label>
+                          <label>
+                            Note (optional)
+                            <input type="text" name="memo" />
+                          </label>
+                          <div className="btn-row">
+                            <button className="btn" type="submit">
+                              Record check
+                            </button>
+                          </div>
+                          <p className="small muted">
+                            Allocated to the oldest open charges first,
+                            through the same posting path as an online
+                            payment.
+                          </p>
+                        </form>
+                      </details>
+                    ) : null}
                     {owner ? (
                       <details>
                         <summary>Edit</summary>

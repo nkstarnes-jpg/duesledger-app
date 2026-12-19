@@ -102,6 +102,107 @@ export async function updateOwner(associationId: string, formData: FormData) {
   revalidatePath(`/a/${associationId}/roster`);
 }
 
+// Mark Check Received (Phase 4): the fast path for a paper check. The
+// check is recorded through record_manual_payment — the exact RPC the
+// Stripe webhook path ends in — so a check allocates across the unit's
+// open charges (oldest first) and posts to the two funds identically
+// to an electronic payment; only the method (and optional check
+// number) differs. A check covering several months is split here, one
+// RPC call per charge, each capped at what that charge is still owed.
+export async function markCheckReceived(
+  associationId: string,
+  formData: FormData,
+) {
+  await requireBoard(associationId);
+  const unitId = String(formData.get("unit_id") ?? "");
+  const amount = Number(formData.get("amount") ?? "");
+  const receivedOn = String(formData.get("received_on") ?? "") || null;
+  const checkNumber = String(formData.get("check_number") ?? "").trim() || null;
+  const memo = String(formData.get("memo") ?? "").trim() || null;
+  if (!unitId) back(associationId, "Missing unit.");
+  if (!Number.isFinite(amount) || amount <= 0) {
+    back(associationId, "Enter the check amount.");
+  }
+
+  const supabase = await createClient();
+
+  const { data: chargesData } = await supabase
+    .from("charges")
+    .select("id, amount, due_date")
+    .eq("association_id", associationId)
+    .eq("unit_id", unitId)
+    .in("status", ["open", "partially_paid"])
+    .order("due_date", { ascending: true });
+  const openCharges = (chargesData ?? []) as {
+    id: string;
+    amount: number | string;
+    due_date: string;
+  }[];
+  if (openCharges.length === 0) {
+    back(associationId, "This unit has no open charges to pay.");
+  }
+
+  const { data: allocationsData } = await supabase
+    .from("payment_allocations")
+    .select("charge_id, amount, payments!inner(status)")
+    .eq("unit_id", unitId);
+  const paidByCharge = new Map<string, number>();
+  for (const a of (allocationsData ?? []) as unknown as {
+    charge_id: string;
+    amount: number | string;
+    payments: { status: string };
+  }[]) {
+    if (a.payments.status === "succeeded") {
+      paidByCharge.set(
+        a.charge_id,
+        (paidByCharge.get(a.charge_id) ?? 0) + Number(a.amount),
+      );
+    }
+  }
+
+  // Refuse up front if the check is more than the unit owes — never
+  // record half a check and then complain.
+  const owedByCharge = openCharges.map((charge) => ({
+    id: charge.id,
+    owedCents:
+      Math.round(Number(charge.amount) * 100) -
+      Math.round((paidByCharge.get(charge.id) ?? 0) * 100),
+  }));
+  const totalOwedCents = owedByCharge.reduce(
+    (sum, c) => sum + Math.max(0, c.owedCents),
+    0,
+  );
+  let remaining = Math.round(amount * 100);
+  if (remaining > totalOwedCents) {
+    back(
+      associationId,
+      "That check is more than the unit owes — record only what is owed and handle the overpayment separately.",
+    );
+  }
+
+  for (const charge of owedByCharge) {
+    if (remaining <= 0) break;
+    if (charge.owedCents <= 0) continue;
+    const applied = Math.min(remaining, charge.owedCents);
+    const { error } = await supabase.rpc("record_manual_payment", {
+      p_association_id: associationId,
+      p_unit_id: unitId,
+      p_charge_id: charge.id,
+      p_method: "check",
+      p_amount: applied / 100,
+      p_received_on: receivedOn,
+      p_memo: memo,
+      p_check_number: checkNumber,
+    });
+    if (error) back(associationId, error.message);
+    remaining -= applied;
+  }
+
+  revalidatePath(`/a/${associationId}/roster`);
+  revalidatePath(`/a/${associationId}/payments`);
+  revalidatePath(`/a/${associationId}`);
+}
+
 export async function endOwnership(
   associationId: string,
   formData: FormData,
