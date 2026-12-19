@@ -152,7 +152,7 @@ export default async function BoardPage({
           </label>
           <div className="btn-row">
             <button className="btn" type="submit">
-              Send invite
+              Create invite
             </button>
           </div>
         </form>
