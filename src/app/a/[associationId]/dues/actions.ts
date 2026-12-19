@@ -16,10 +16,13 @@ async function requireBoard(associationId: string) {
   return membership;
 }
 
-function back(associationId: string, key: "error" | "notice", message: string): never {
-  redirect(
-    `/a/${associationId}/dues?${key}=` + encodeURIComponent(message),
-  );
+function withParam(basePath: string, key: "error" | "notice", message: string) {
+  const joiner = basePath.includes("?") ? "&" : "?";
+  return `${basePath}${joiner}${key}=${encodeURIComponent(message)}`;
+}
+
+function back(basePath: string, key: "error" | "notice", message: string): never {
+  redirect(withParam(basePath, key, message));
 }
 
 function moneyField(formData: FormData, name: string): number {
@@ -27,7 +30,19 @@ function moneyField(formData: FormData, name: string): number {
   return Number.isFinite(n) ? n : NaN;
 }
 
-export async function createSchedule(associationId: string, formData: FormData) {
+/**
+ * The one schedule-creation path. `errorPath` is where validation
+ * problems land; `successPath` is where a saved schedule lands. The
+ * Dues page uses itself for both; the setup wizard sends errors back
+ * to its dues step and success on to the bank step. Validation and the
+ * database write are identical either way.
+ */
+async function createScheduleInternal(
+  associationId: string,
+  errorPath: string,
+  successPath: string,
+  formData: FormData,
+) {
   await requireBoard(associationId);
 
   const name = String(formData.get("name") ?? "").trim();
@@ -37,21 +52,21 @@ export async function createSchedule(associationId: string, formData: FormData) 
   const reserve = moneyField(formData, "reserve_portion");
   const effectiveFrom = String(formData.get("effective_from") ?? "");
 
-  if (!name) back(associationId, "error", "Give the schedule a name.");
+  if (!name) back(errorPath, "error", "Give the schedule a name.");
   if (!["monthly", "quarterly"].includes(cadence)) {
-    back(associationId, "error", "Pick a cadence.");
+    back(errorPath, "error", "Pick how often dues are charged.");
   }
   if (!(amount > 0) || !(operating >= 0) || !(reserve >= 0)) {
-    back(associationId, "error", "Amounts must be numbers, with dues above $0.");
+    back(errorPath, "error", "Amounts must be numbers, with dues above $0.");
   }
   if (Math.abs(operating + reserve - amount) > 0.001) {
     back(
-      associationId,
+      errorPath,
       "error",
       `The split must add up: operating ${operating} + reserve ${reserve} is not the dues amount ${amount}.`,
     );
   }
-  if (!effectiveFrom) back(associationId, "error", "Pick the date this schedule starts.");
+  if (!effectiveFrom) back(errorPath, "error", "Pick the date this schedule starts.");
 
   // The late-fee rule lives on the schedule and executes exactly as
   // the board configures it. DuesLedger never invents a fee the board
@@ -81,14 +96,38 @@ export async function createSchedule(associationId: string, formData: FormData) 
     effective_from: effectiveFrom,
     late_fee_rule: lateFeeRule,
   });
-  if (error) back(associationId, "error", error.message);
+  if (error) back(errorPath, "error", error.message);
 
   revalidatePath(`/a/${associationId}/dues`);
-  back(associationId, "notice", `Schedule "${name}" saved.`);
+  revalidatePath(`/a/${associationId}`);
+  back(successPath, "notice", `Schedule "${name}" saved.`);
+}
+
+export async function createSchedule(associationId: string, formData: FormData) {
+  await createScheduleInternal(
+    associationId,
+    `/a/${associationId}/dues`,
+    `/a/${associationId}/dues`,
+    formData,
+  );
+}
+
+/** Setup-wizard variant: errors stay on the dues step, success moves on to the bank step. */
+export async function createScheduleFromSetup(
+  associationId: string,
+  formData: FormData,
+) {
+  await createScheduleInternal(
+    associationId,
+    `/a/${associationId}/setup?step=3`,
+    `/a/${associationId}/setup?step=4`,
+    formData,
+  );
 }
 
 export async function generateCharges(associationId: string, formData: FormData) {
   await requireBoard(associationId);
+  const duesPath = `/a/${associationId}/dues`;
   const period = String(formData.get("period") ?? "").trim() || null;
 
   const supabase = await createClient();
@@ -96,7 +135,7 @@ export async function generateCharges(associationId: string, formData: FormData)
     p_association_id: associationId,
     p_period: period,
   });
-  if (error) back(associationId, "error", error.message);
+  if (error) back(duesPath, "error", error.message);
 
   const result = data as {
     period: string;
@@ -107,7 +146,7 @@ export async function generateCharges(associationId: string, formData: FormData)
   revalidatePath(`/a/${associationId}/dues`);
   revalidatePath(`/a/${associationId}`);
   back(
-    associationId,
+    duesPath,
     "notice",
     `Period ${result.period}: ${result.created} charge(s) created` +
       (result.skipped
