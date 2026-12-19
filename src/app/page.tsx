@@ -147,6 +147,9 @@ function LandingPage() {
               <Link className="btn lp-btn-lg" href="/signup">
                 Start your pilot
               </Link>
+              <Link className="btn secondary lp-btn-lg" href="/demo">
+                See the live demo
+              </Link>
               <Link className="btn secondary lp-btn-lg" href="#pricing">
                 See the $39 flat price
               </Link>
@@ -332,6 +335,18 @@ function LandingPage() {
             </span>
             <Link className="btn lp-btn-light lp-btn-block" href="/signup">
               Start your pilot
+            </Link>
+            <Link
+              className="btn lp-btn-block"
+              href="/demo"
+              style={{
+                marginTop: "0.5rem",
+                background: "transparent",
+                color: "#fff",
+                border: "1px solid #fff",
+              }}
+            >
+              See the live demo
             </Link>
             <p className="lp-price-note">
               Payment processing passed through at actual cost, shown before
