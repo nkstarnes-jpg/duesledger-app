@@ -15,6 +15,7 @@ import {
   openStripeDashboard,
   recordManualPayment,
   refreshConnectStatus,
+  reverseManualPayment,
   runAutopay,
   runReconciliation,
   setCardsEnabled,
@@ -143,6 +144,7 @@ export default async function PaymentsPage({
   const cardsBound = setCardsEnabled.bind(null, associationId);
   const reconBound = runReconciliation.bind(null, associationId);
   const manualBound = recordManualPayment.bind(null, associationId);
+  const reverseBound = reverseManualPayment.bind(null, associationId);
   const autopayBound = runAutopay.bind(null, associationId);
 
   return (
@@ -322,17 +324,31 @@ export default async function PaymentsPage({
                 <th>Fee</th>
                 <th>To dues</th>
                 <th>Note</th>
+                <th></th>
               </tr>
             </thead>
             <tbody>
-              {payments.map((p) => (
+              {payments.map((p) => {
+                const manual =
+                  !p.stripe_payment_intent_id &&
+                  ["check", "cash", "other"].includes(p.method);
+                const reversed =
+                  manual && (p.status === "returned" || p.status === "refunded");
+                const reversible = manual && p.status === "succeeded";
+                return (
                 <tr key={p.id}>
                   <td className="small">
                     {new Date(p.created_at).toLocaleDateString("en-US")}
                   </td>
                   <td>{unitLabel.get(p.unit_id) ?? "—"}</td>
                   <td>{p.method === "ach" ? "Bank (ACH)" : p.method}</td>
-                  <td>{statusBadge(p.status)}</td>
+                  <td>
+                    {reversed ? (
+                      <span className="badge warn">reversed</span>
+                    ) : (
+                      statusBadge(p.status)
+                    )}
+                  </td>
                   <td>{formatMoney(p.amount)}</td>
                   <td>{formatMoney(p.processing_fee)}</td>
                   <td>
@@ -347,8 +363,42 @@ export default async function PaymentsPage({
                       .filter(Boolean)
                       .join(" · ")}
                   </td>
+                  <td>
+                    {reversible ? (
+                      <details>
+                        <summary>Reverse</summary>
+                        <form action={reverseBound}>
+                          <input
+                            type="hidden"
+                            name="payment_id"
+                            value={p.id}
+                          />
+                          <label>
+                            Reason
+                            <input
+                              type="text"
+                              name="reason"
+                              placeholder="e.g. entered twice — the real check is below"
+                            />
+                          </label>
+                          <div className="btn-row">
+                            <button className="btn danger" type="submit">
+                              Reverse this payment
+                            </button>
+                          </div>
+                          <p className="small muted">
+                            Posts the offsetting entries and the charge is
+                            owed again; the original stays on the books.
+                            Online payments can&rsquo;t be reversed here —
+                            those reverse through the bank.
+                          </p>
+                        </form>
+                      </details>
+                    ) : null}
+                  </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         )}
