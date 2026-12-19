@@ -87,7 +87,11 @@ export default async function PacketDetailPage({
         {a.city ? `, ${a.city}` : ""}
         {a.state ? `, ${a.state}` : ""} {a.zip ?? ""} · {a.unit_count} units
         <br />
-        Generated {s.generated_at.slice(0, 16).replace("T", " ")} · period{" "}
+        Generated{" "}
+        {new Date(s.generated_at).toLocaleString("en-US", {
+          timeZoneName: "short",
+        })}{" "}
+        · period{" "}
         {s.period.from ?? "beginning"} → {s.period.to ?? "generation date"} ·
         balances are all-time, from the ledger
       </p>
