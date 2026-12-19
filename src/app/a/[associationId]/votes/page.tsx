@@ -171,10 +171,10 @@ export default async function VotesPage({
                 ? " · limited to owners current on dues"
                 : ""}
               {vote.closes_at
-                ? ` · closes ${new Date(vote.closes_at).toLocaleString("en-US", { timeZoneName: "short" })}`
+                ? ` · closes ${new Date(vote.closes_at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })}`
                 : ""}
               {vote.closed_at
-                ? ` · closed ${new Date(vote.closed_at).toLocaleString("en-US", { timeZoneName: "short" })}`
+                ? ` · closed ${new Date(vote.closed_at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })}`
                 : ""}
             </p>
 
@@ -214,7 +214,8 @@ export default async function VotesPage({
                         <td>{b.choice}</td>
                         <td className="small">
                           {new Date(b.cast_at).toLocaleString("en-US", {
-                            timeZoneName: "short",
+                            dateStyle: "medium",
+                            timeStyle: "short",
                           })}
                         </td>
                       </tr>
