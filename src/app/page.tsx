@@ -305,6 +305,26 @@ function LandingPage() {
               everything with you.
             </p>
           </div>
+          <div className="lp-tile">
+            <h3>Owner polls and votes</h3>
+            <p>
+              Put a question to the owners — clubhouse paint, a landscaping
+              contract, a rule change — and each unit gets one vote, cast
+              from the owner&rsquo;s own sign-in. The board watches turnout
+              while the vote is open and sees the totals when it closes. No
+              paper ballots, no chasing signatures. For everyday board
+              questions and owner votes.
+            </p>
+          </div>
+          <div className="lp-tile">
+            <h3>Announcements owners actually see</h3>
+            <p>
+              Pool deck closed Friday, gate code changed, meeting moved —
+              post it once, and every owner sees it when they sign in to pay
+              their dues. No group-text archaeology, no paper notice taped
+              to a door in the rain.
+            </p>
+          </div>
         </div>
       </section>
 
