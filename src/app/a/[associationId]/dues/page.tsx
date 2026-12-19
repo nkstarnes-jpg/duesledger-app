@@ -1,9 +1,11 @@
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getBoardMembership } from "@/lib/associations";
+import { ensureCurrentPeriodCharges } from "@/lib/charges";
 import { formatMoney, toNumber } from "@/lib/format";
 import type { Charge, DuesSchedule, Unit } from "@/lib/types";
 import { createSchedule, generateCharges } from "./actions";
+import DuesScheduleForm from "./DuesScheduleForm";
 
 export default async function DuesPage({
   params,
@@ -17,6 +19,10 @@ export default async function DuesPage({
 
   const board = await getBoardMembership(associationId);
   if (!board) notFound();
+
+  // Charges post themselves: if this period has no charges yet, post
+  // them now (the same idempotent generation the old button ran).
+  await ensureCurrentPeriodCharges(associationId);
 
   const supabase = await createClient();
 
@@ -65,9 +71,10 @@ export default async function DuesPage({
     <>
       <h1>Dues</h1>
       <p className="muted">
-        Schedules say what each unit owes and how it splits between the
-        operating and reserve funds. Generating charges posts them to the
-        ledger — the same period can never be generated twice.
+        A schedule says what each unit owes and how it splits between
+        the operating and reserve funds. Charges for the current month
+        post themselves the first time you open this page or Home —
+        there is nothing to remember to click.
       </p>
       {error ? <div className="notice error">{error}</div> : null}
       {notice ? <div className="notice info">{notice}</div> : null}
@@ -86,7 +93,7 @@ export default async function DuesPage({
               <tr>
                 <th>Name</th>
                 <th>Amount / unit</th>
-                <th>Cadence</th>
+                <th>How often</th>
                 <th>Operating</th>
                 <th>Reserve</th>
                 <th>From</th>
@@ -122,90 +129,32 @@ export default async function DuesPage({
         )}
 
         <h3>Add a schedule</h3>
-        <form action={createScheduleBound}>
-          <div>
-            <label>
-              Name
-              <input type="text" name="name" required placeholder="2027 monthly dues" />
-            </label>
-            <label>
-              Cadence
-              <select name="cadence" defaultValue="monthly">
-                <option value="monthly">Monthly</option>
-                <option value="quarterly">Quarterly</option>
-              </select>
-            </label>
-            <label>
-              Dues per unit
-              <input type="text" name="amount_per_unit" inputMode="decimal" required placeholder="250.00" />
-            </label>
-            <label>
-              Operating portion
-              <input type="text" name="operating_portion" inputMode="decimal" required placeholder="190.00" />
-            </label>
-            <label>
-              Reserve portion
-              <input type="text" name="reserve_portion" inputMode="decimal" required placeholder="60.00" />
-            </label>
-            <label>
-              Starts (effective from)
-              <input name="effective_from" type="date" required />
-            </label>
-            <label>
-              Late fee: grace days
-              <input name="grace_days" type="number" min="0" defaultValue="10" />
-            </label>
-            <label>
-              Late fee type
-              <select name="fee_type" defaultValue="flat">
-                <option value="flat">Flat amount</option>
-                <option value="percent">Percent of balance</option>
-              </select>
-            </label>
-            <label>
-              Flat fee ($)
-              <input type="text" name="fee_amount" inputMode="decimal" defaultValue="25.00" />
-            </label>
-            <label>
-              Percent fee (%)
-              <input type="text" name="fee_percent" inputMode="decimal" placeholder="10" />
-            </label>
-            <label>
-              Fee cap ($, optional)
-              <input type="text" name="cap_amount" inputMode="decimal" placeholder="No cap" />
-            </label>
-          </div>
-          <div className="btn-row">
-            <button className="btn" type="submit">
-              Save schedule
-            </button>
-          </div>
-          <p className="small muted">
-            The split must add up to the dues amount — the database refuses
-            anything else. The late-fee rule runs exactly as you set it;
-            check it against your bylaws and state law before relying on it.
-          </p>
-        </form>
+        <DuesScheduleForm action={createScheduleBound} />
       </div>
 
       <div className="card">
-        <h2>Generate charges</h2>
+        <h2>Post charges for a past month</h2>
+        <p className="muted small">
+          This month&rsquo;s charges post themselves. Use this only to
+          fill in a month that was missed — for example, a month before
+          the schedule existed.
+        </p>
         <form action={generateBound}>
           <div>
             <label>
-              Period (YYYY-MM or YYYY-Qn — blank = current period)
-              <input type="text" name="period" placeholder="2027-01" />
+              Month (YYYY-MM) or quarter (YYYY-Qn)
+              <input type="text" name="period" placeholder="2027-01" required />
             </label>
           </div>
           <div className="btn-row">
-            <button className="btn" type="submit">
-              Generate charges
+            <button className="btn secondary" type="submit">
+              Post charges for that month
             </button>
           </div>
           <p className="small muted">
-            One charge per unit, split per the schedule in force, posted to
-            the ledger. Running it again for the same period creates
-            nothing — it is safe to click twice.
+            One charge per unit, split per the schedule in force, posted
+            to the ledger. A month that already has charges gains
+            nothing — nobody is ever charged twice for the same month.
           </p>
         </form>
       </div>
@@ -224,7 +173,7 @@ export default async function DuesPage({
           </p>
         ) : null}
         {charges.length === 0 ? (
-          <p className="muted">No charges yet — generate the first period above.</p>
+          <p className="muted">No charges yet.</p>
         ) : (
           <>
             <p className="small muted">
