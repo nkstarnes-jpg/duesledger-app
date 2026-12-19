@@ -73,8 +73,23 @@ export default async function AssociationLayout({
             <Link className="btn secondary" href={`/a/${associationId}/packet`}>
               Packet
             </Link>
+            <Link className="btn secondary" href={`/a/${associationId}/documents`}>
+              Documents
+            </Link>
+            <Link className="btn secondary" href={`/a/${associationId}/votes`}>
+              Votes
+            </Link>
+            <Link className="btn secondary" href={`/a/${associationId}/expenses`}>
+              Expenses
+            </Link>
+            <Link className="btn secondary" href={`/a/${associationId}/close`}>
+              Close
+            </Link>
           </>
         ) : null}
+        <Link className="btn secondary" href={`/a/${associationId}/portal`}>
+          My portal
+        </Link>
         <Link className="btn secondary" href={`/a/${associationId}/pay`}>
           Pay dues
         </Link>
