@@ -1,4 +1,4 @@
-# DuesLedger app — Phases 1 + 2 + 3
+# DuesLedger app — Phases 1 + 2 + 3 + 4
 
 Next.js (App Router) + Supabase (Postgres + Auth) + Stripe Connect.
 
@@ -19,6 +19,27 @@ Next.js (App Router) + Supabase (Postgres + Auth) + Stripe Connect.
   the cached-balance mirror with ledger verification, the append-only
   audit log, and the one-click treasurer packet (printable snapshot;
   a handover kind feeds Phase 5's full export).
+- **Phase 4 (built + DB-proven):** the owner portal with magic-link
+  sign-in (Supabase Auth OTP; `claim_owner_portal` links the owner
+  records carrying the login's email and grants the read-only owner
+  membership — the portal shows balance due, Pay Dues / autopay via
+  the Phase 2 pay page, printable receipts, and published documents),
+  the documents vault (private `documents` storage bucket; publishing
+  to owners requires a board member's redaction attestation, enforced
+  by the `set_document_visibility` RPC), voting (one ballot per unit
+  enforced by `cast_ballot` + a unique constraint; owners see turnout
+  while open and totals after close; the board always sees the ballot
+  record), expense entry with vault receipts (proper two-fund ledger
+  entries via `record_expense`; corrections are `reverse_expense`
+  reversal entries, never edits), Mark Check Received on the roster
+  (paper checks allocated oldest-first through the same
+  `record_manual_payment` path as electronic payments, check number
+  recorded), and the close-association path (type the legal name,
+  download the final handover export first, then the
+  `close_association` RPC closes in one transaction — final export
+  generated, closure tombstone written, and the delete performed under
+  a transaction-local flag that is the safeguard triggers' one narrow
+  exception; triggers are never disabled).
 
 Nothing here is deployed, no external accounts were created for this
 build, and no real association data belongs in it yet. With no Stripe
@@ -37,9 +58,10 @@ Postgres (PGlite) that runs the real migrations unmodified:
 ```bash
 cd app/tests/db
 npm install
-npm test              # Phase 1 suite — 58/58 on 2026-12-18
-npm run test:phase2   # Phase 2 suite — 60/60 on 2026-12-18
-npm run test:phase3   # Phase 3 suite — 59/59 on 2026-12-18
+npm test              # Phase 1 suite — 61/61 on 2026-12-19
+npm run test:phase2   # Phase 2 suite — 63/63 on 2026-12-19
+npm run test:phase3   # Phase 3 suite — 62/62 on 2026-12-19
+npm run test:phase4   # Phase 4 suite — 74/74 on 2026-12-19
 
 cd app/tests/fees
 node run.mjs          # fee-quote math — 13/13 on 2026-12-18
@@ -132,6 +154,9 @@ variables (`.env.example` documents them):
 | `…000010_reserves_bank.sql` | Phase 3 tables: `documents` (metadata only — file storage is Phase 4), `reserve_studies` + `reserve_components` (scope trigger: a component's fund must be a reserve fund of the same association), `reserve_study_funding` + `association_reserve_status` views (percent-funded = all reserve funds' ledger balance ÷ the latest study's required total), `fund_transfers`, `fund_balance_cache` + `balance_verification_runs`, `bank_import_batches` + `bank_statement_lines` + `bank_reconciliation_runs`, `treasurer_packets` (frozen jsonb snapshot), `audit_log` (**append-only**: UPDATE/DELETE trigger-blocked for every role, write grants revoked) |
 | `…000011_phase3_functions.sql` | The Phase 3 RPCs (all security-definer, board/bookkeeper-gated): `post_fund_transfer` (validates funds, balance, and association; writes the transfer row + a balanced pair of ledger entries + audit), `refresh_fund_balance_cache` / `run_balance_verification` (recompute per fund two ways; name any cache row that disagrees — the ledger always wins), `import_bank_lines` (all-or-nothing), `auto_match_bank_lines` (deterministic: exactly-one-candidate or it stays unmatched), `match_bank_line` / `unmatch_bank_line` / `ignore_bank_line`, `run_bank_reconciliation` (matched only when nothing hangs on either side), `generate_treasurer_packet` (assembles + freezes the whole snapshot in one call) |
 | `…000012_phase3_rls.sql` | RLS for Phase 3 tables: bookkeeper reads on all money-adjacent tables with writes only via the RPCs; documents are the one member-visible table (owners see only `visibility = 'owners'` rows of their own association); board manages studies/components/documents; no anon access anywhere |
+| `…000013_phase4_schema.sql` | Phase 4 tables: `votes` (options as a 2–10 item jsonb array, opens/closes window, `exclude_delinquent` flag) + `ballots` (**unique (vote_id, unit_id)** — the one-unit-one-vote backstop), `expenses` (receipt + ledger-entry links, scope trigger keeps fund/receipt/entries inside the expense's own association); `documents` gains file metadata + redaction-attestation columns; `payments` gains `check_number` |
+| `…000014_phase4_functions.sql` | The Phase 4 RPCs (security-definer): `claim_owner_portal` (magic-link back half — links owner rows whose email matches the login, grants the owner membership, idempotent), `cast_ballot` (open + window + current-owner + valid-choice + optional delinquency checks), `get_vote_results` (totals-only; owners see totals only after close, the board always), `record_expense` / `reverse_expense` (ledger entry / reversal entry — history is never edited), `set_document_visibility` (publishing to owners requires the redaction attestation), `record_manual_payment` recreated with an appended defaulted `p_check_number`; the private `documents` storage bucket + object policies (guarded on the storage schema existing — the PGlite suites skip this block by design) |
+| `…000015_phase4_rls_close.sql` | RLS for votes/ballots/expenses (ballots and expenses are write-via-RPC only; an owner sees only their own units' ballot rows); the `association_closures` tombstone (no FK to the deleted association; visible only to the person who closed it); the four safeguard triggers (`block_ledger_mutation`, `block_audit_mutation`, `enforce_not_last_board_admin`, `protect_system_funds`) learn ONE narrow exception — a DELETE excused only when the transaction-local `duesledger.closing_association` setting names that row's association, which only `close_association` sets, after the board check, the exact-legal-name confirmation, and generating the final handover export in the same transaction (with ordered pre-deletes for the RESTRICT cross-edges). UPDATEs are never excused; a client that sets the flag by hand still deletes nothing (no DELETE policy exists) |
 
 **App** (`src/`):
 
