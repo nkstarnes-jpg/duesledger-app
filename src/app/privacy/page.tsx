@@ -102,7 +102,8 @@ export default function PrivacyPage() {
         <h2>Your choices</h2>
         <p>
           If your information is in an association&rsquo;s roster, your board
-          controls it day to day. You can also contact us through the website
+          controls it day to day. You can also email us at{" "}
+          <a href="mailto:support@duesledger.com">support@duesledger.com</a>{" "}
           with a privacy question or request, and we will work with the board
           to resolve it.
         </p>
@@ -117,7 +118,8 @@ export default function PrivacyPage() {
         <h2>Contact</h2>
         <p>
           DuesLedger is operated by Camfront LLC. Questions about this policy
-          can be sent through the contact section on our home page.
+          can be sent to{" "}
+          <a href="mailto:support@duesledger.com">support@duesledger.com</a>.
         </p>
       </div>
       <PublicFooter />
