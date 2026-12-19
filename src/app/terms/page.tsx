@@ -113,8 +113,9 @@ export default function TermsPage() {
 
         <h2>Contact</h2>
         <p>
-          Questions about these terms can be sent through the contact
-          section on our home page. DuesLedger is operated by Camfront LLC.
+          Questions about these terms can be sent to{" "}
+          <a href="mailto:support@duesledger.com">support@duesledger.com</a>.
+          DuesLedger is operated by Camfront LLC.
         </p>
       </div>
       <PublicFooter />
