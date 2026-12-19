@@ -57,6 +57,29 @@ async function chargeOutstanding(
   return Math.max(0, toNumber(charge.amount) - paid);
 }
 
+/**
+ * The one-tap claim on the Pay dues page: the signed-in owner's email
+ * matches an owner record the board entered, they tap "Yes, link it",
+ * and claim_owner_portal does the linking (it only ever links rows
+ * whose email matches the login — the RPC is the guard, this action
+ * is just the door). The pay screen then renders in place.
+ */
+export async function claimMyUnit(associationId: string) {
+  const membership = await getMembership(associationId);
+  if (!membership) {
+    back(associationId, "error", "You are not a member of this association.");
+  }
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("claim_owner_portal");
+  if (error) back(associationId, "error", error.message);
+  revalidatePath(`/a/${associationId}/pay`);
+  back(
+    associationId,
+    "notice",
+    "Your unit is linked to your login — your balance is below.",
+  );
+}
+
 export async function startPayment(associationId: string, formData: FormData) {
   const membership = await getMembership(associationId);
   if (!membership) {
