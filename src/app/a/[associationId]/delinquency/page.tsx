@@ -74,8 +74,9 @@ export default async function DelinquencyPage({
       d90: acc.d90 + toNumber(a.days_61_90),
       over90: acc.over90 + toNumber(a.days_over_90),
       outstanding: acc.outstanding + toNumber(a.total_outstanding),
+      balance: acc.balance + toNumber(a.total_balance),
     }),
-    { current: 0, d30: 0, d60: 0, d90: 0, over90: 0, outstanding: 0 },
+    { current: 0, d30: 0, d60: 0, d90: 0, over90: 0, outstanding: 0, balance: 0 },
   );
 
   const { data: unitsData } = await supabase
@@ -288,7 +289,9 @@ export default async function DelinquencyPage({
                 <td>
                   <strong>{formatMoney(totals.outstanding)}</strong>
                 </td>
-                <td></td>
+                <td>
+                  <strong>{formatMoney(totals.balance)}</strong>
+                </td>
                 <td></td>
               </tr>
             </tbody>
