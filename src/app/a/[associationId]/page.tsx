@@ -1,0 +1,150 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+import { formatMoney, toNumber } from "@/lib/format";
+import type { FundBalance, ReserveStatus } from "@/lib/types";
+
+export default async function DashboardPage({
+  params,
+}: {
+  params: Promise<{ associationId: string }>;
+}) {
+  const { associationId } = await params;
+  const supabase = await createClient();
+
+  const { data: funds } = await supabase
+    .from("fund_balances")
+    .select(
+      "association_id, fund_id, fund_type, name, parent_fund_id, is_system, balance",
+    )
+    .eq("association_id", associationId)
+    .order("fund_type", { ascending: true })
+    .order("name", { ascending: true });
+
+  const fundRows = (funds ?? []) as unknown as FundBalance[];
+  const operating = fundRows.find(
+    (f) => f.is_system && f.fund_type === "operating",
+  );
+  // Every reserve fund counts — sub-funds hold their own ledger entries,
+  // so summing only the roots would understate the reserve the moment a
+  // transfer moves money into a component sub-fund.
+  const reserveTotal = fundRows
+    .filter((f) => f.fund_type === "reserve")
+    .reduce((sum, f) => sum + toNumber(f.balance), 0);
+
+  const { data: reserveStatusData } = await supabase
+    .from("association_reserve_status")
+    .select(
+      "association_id, reserve_balance, study_id, study_type, study_date, next_due_date, component_count, required_total, percent_funded, shortfall, underfunded",
+    )
+    .eq("association_id", associationId)
+    .maybeSingle();
+  const reserveStatus = reserveStatusData as unknown as ReserveStatus | null;
+
+  const { count: ownerCount } = await supabase
+    .from("owners")
+    .select("id", { count: "exact", head: true })
+    .eq("association_id", associationId)
+    .is("ownership_end", null);
+
+  const { data: dues } = await supabase
+    .from("dues_schedules")
+    .select("name, amount_per_unit, cadence")
+    .eq("association_id", associationId)
+    .is("effective_to", null)
+    .order("effective_from", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (!operating && fundRows.length === 0) {
+    // Association exists (layout checked membership) but funds are missing —
+    // should not happen because create_association makes them atomically.
+    notFound();
+  }
+
+  return (
+    <>
+      <div className="grid">
+        <div className="card fund-card">
+          <div className="fund-label">Operating fund</div>
+          <div className="fund-balance">
+            {formatMoney(operating ? toNumber(operating.balance) : 0)}
+          </div>
+          <p className="muted small">
+            Day-to-day money: bills, lawn, insurance. Straight from the
+            ledger — it cannot be edited by hand.
+          </p>
+        </div>
+        <div className="card fund-card">
+          <div className="fund-label">Reserve fund</div>
+          <div className="fund-balance">{formatMoney(reserveTotal)}</div>
+          <p className="muted small">
+            The roof-and-repairs fund, kept legally separate from operating
+            money.
+            {reserveStatus?.study_id &&
+            reserveStatus.percent_funded !== null &&
+            reserveStatus.percent_funded !== undefined ? (
+              <>
+                {" "}
+                <strong>
+                  {toNumber(reserveStatus.percent_funded)}% funded
+                </strong>{" "}
+                against the study&rsquo;s{" "}
+                {formatMoney(reserveStatus.required_total)} required.
+                {reserveStatus.underfunded ? (
+                  <>
+                    {" "}
+                    <span className="badge warn">Underfunded</span>{" "}
+                    {formatMoney(reserveStatus.shortfall)} short.
+                  </>
+                ) : null}
+              </>
+            ) : (
+              " Record a reserve study on the Reserves page to see the percent-funded picture."
+            )}
+          </p>
+          <div className="btn-row">
+            <Link
+              className="btn secondary"
+              href={`/a/${associationId}/reserves`}
+            >
+              Reserve tracker
+            </Link>
+          </div>
+        </div>
+        <div className="card fund-card">
+          <div className="fund-label">Roster</div>
+          <div className="fund-balance">{ownerCount ?? 0}</div>
+          <p className="muted small">
+            current owners on the books.
+            {dues
+              ? ` Current dues: ${formatMoney(toNumber(dues.amount_per_unit))} per unit, ${dues.cadence}.`
+              : " No dues schedule yet — add one on the Dues page."}
+          </p>
+          <div className="btn-row">
+            <Link className="btn secondary" href={`/a/${associationId}/roster`}>
+              View roster
+            </Link>
+            <Link className="btn secondary" href={`/a/${associationId}/import`}>
+              Import a roster
+            </Link>
+          </div>
+        </div>
+      </div>
+
+      <div className="card">
+        <h2>Where things stand</h2>
+        <p className="muted">
+          Accounts, roster, and the two-fund ledger are live (Phase 1),
+          and so is dues collection (Phase 2): generate charges from the
+          Dues page, connect the association&rsquo;s own Stripe account on the
+          Payments page, and owners pay from their Pay dues page. Phase 3
+          adds the reserve tracker (percent-funded against the study),
+          bank reconciliation, and the one-click treasurer packet on the
+          Packet page. The full owner portal and the Florida deadline
+          calendar come in later phases.
+        </p>
+      </div>
+    </>
+  );
+}
