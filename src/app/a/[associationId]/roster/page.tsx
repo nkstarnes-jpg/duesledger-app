@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getBoardMembership } from "@/lib/associations";
 import { formatMoney, toNumber } from "@/lib/format";
+import { naturalUnitCompare } from "@/lib/units";
 import type { Owner, Unit, UnitBalance } from "@/lib/types";
 import {
   addOwner,
@@ -29,9 +30,10 @@ export default async function RosterPage({
   const { data: unitsData } = await supabase
     .from("units")
     .select("id, association_id, unit_label, building, dues_amount_override, created_at")
-    .eq("association_id", associationId)
-    .order("unit_label", { ascending: true });
-  const units = (unitsData ?? []) as Unit[];
+    .eq("association_id", associationId);
+  const units = ((unitsData ?? []) as Unit[]).sort((x, y) =>
+    naturalUnitCompare(x.unit_label, y.unit_label),
+  );
 
   const { data: ownersData } = await supabase
     .from("owners")
