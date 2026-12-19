@@ -64,7 +64,7 @@ export default async function RosterPage({
 
   return (
     <>
-      <h1>Roster</h1>
+      <h1>People</h1>
       <p className="muted">
         Units and their current owners. Balances come from the ledger and
         cannot be edited here — a wrong balance is fixed with a correction
