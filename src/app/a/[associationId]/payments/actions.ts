@@ -189,6 +189,7 @@ export async function recordManualPayment(
   const method = String(formData.get("method") ?? "check");
   const amount = Number(String(formData.get("amount") ?? "").replace(/[$,]/g, ""));
   const memo = String(formData.get("memo") ?? "").trim();
+  const checkNumber = String(formData.get("check_number") ?? "").trim() || null;
   if (!unitId || !(amount > 0)) {
     back(associationId, "error", "Pick a unit and enter the amount received.");
   }
@@ -208,6 +209,7 @@ export async function recordManualPayment(
     p_method: method,
     p_amount: amount,
     p_memo: memo,
+    p_check_number: checkNumber,
   });
   if (error) back(associationId, "error", error.message);
 
