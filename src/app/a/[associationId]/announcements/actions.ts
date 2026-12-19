@@ -51,7 +51,7 @@ export async function createAnnouncement(
   });
   if (error) back(associationId, error.message);
   revalidatePath(`/a/${associationId}/announcements`);
-  revalidatePath(`/a/${associationId}/portal`);
+  revalidatePath(`/a/${associationId}/pay`);
   done(associationId, "Announcement posted to the owner portal.");
 }
 
@@ -70,6 +70,6 @@ export async function deleteAnnouncement(
     .eq("id", announcementId);
   if (error) back(associationId, error.message);
   revalidatePath(`/a/${associationId}/announcements`);
-  revalidatePath(`/a/${associationId}/portal`);
+  revalidatePath(`/a/${associationId}/pay`);
   done(associationId, "Announcement removed.");
 }
