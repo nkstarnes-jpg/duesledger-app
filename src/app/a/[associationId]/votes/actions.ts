@@ -20,6 +20,10 @@ function back(associationId: string, message: string): never {
   redirect(`/a/${associationId}/votes?error=` + encodeURIComponent(message));
 }
 
+function done(associationId: string, message: string): never {
+  redirect(`/a/${associationId}/votes?notice=` + encodeURIComponent(message));
+}
+
 export async function createVote(associationId: string, formData: FormData) {
   const membership = await requireBoard(associationId);
   const question = String(formData.get("question") ?? "").trim();
@@ -59,6 +63,10 @@ export async function createVote(associationId: string, formData: FormData) {
   if (error) back(associationId, error.message);
 
   revalidatePath(`/a/${associationId}/votes`);
+  done(
+    associationId,
+    "Draft vote created. Open it below when you're ready for owners to vote.",
+  );
 }
 
 export async function setVoteStatus(
@@ -84,6 +92,12 @@ export async function setVoteStatus(
 
   revalidatePath(`/a/${associationId}/votes`);
   revalidatePath(`/a/${associationId}/pay`);
+  done(
+    associationId,
+    status === "open"
+      ? "The vote is open — owners can cast ballots now."
+      : "The vote is closed and the results are final.",
+  );
 }
 
 export async function deleteVote(associationId: string, formData: FormData) {
@@ -103,4 +117,5 @@ export async function deleteVote(associationId: string, formData: FormData) {
   if (error) back(associationId, error.message);
 
   revalidatePath(`/a/${associationId}/votes`);
+  done(associationId, "Draft vote deleted.");
 }
