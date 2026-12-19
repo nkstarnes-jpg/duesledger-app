@@ -203,7 +203,7 @@ export default async function CompliancePage({
         <div className="btn-row" style={{ marginTop: 0 }}>
           <form action={syncBound}>
             <button className="btn secondary" type="submit">
-              Sync from facts
+              Re-check the deadlines
             </button>
           </form>
           <form action={remindersBound}>
@@ -215,7 +215,7 @@ export default async function CompliancePage({
         <h2>Open deadlines</h2>
         {open.length === 0 ? (
           <p className="muted">
-            Nothing open. Sync from facts, or add a deadline below.
+            Nothing open. Re-check the deadlines, or add a deadline below.
           </p>
         ) : (
           <table>
