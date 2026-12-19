@@ -1,4 +1,4 @@
-# DuesLedger app — Phases 1 + 2 + 3 + 4
+# DuesLedger app — Phases 1 + 2 + 3 + 4 + 5, plus Stage 2 billing
 
 Next.js (App Router) + Supabase (Postgres + Auth) + Stripe Connect.
 
@@ -40,6 +40,37 @@ Next.js (App Router) + Supabase (Postgres + Auth) + Stripe Connect.
   generated, closure tombstone written, and the delete performed under
   a transaction-local flag that is the safeguard triggers' one narrow
   exception; triggers are never disabled).
+- **Phase 5 (built + DB-proven):** the Florida compliance calendar
+  (deadline types per DATA_MODEL §11, derived from the association's
+  own verified facts — SIRS and milestone-inspection items appear ONLY
+  for board-verified 3+ story buildings; 90/30/7-day reminder sends,
+  one per threshold, ever; "not legal advice" on every render), resale
+  / estoppel packets (request intake with the FL 10-business-day
+  statutory clock, one-click generation freezing a snapshot from the
+  live books — immutable even for the service role — and delivery
+  tracking that closes the calendar deadline), the standalone full
+  export + treasurer handover ZIP (frozen payload on the exports row,
+  7-day download window), owner-portal budget & reserve health,
+  projects & repairs status, one-way board announcements (no comments
+  anywhere — there is no comments table), the board directory (names +
+  roles, no emails), the in-app help link, and the nightly backup
+  export script with a proven restore drill (every table exported to
+  JSON, restored into a fresh migrations-only database, balances
+  reconciled to the ledger).
+- **Stage 2 — $39 platform billing (built + DB-proven):** the
+  `subscriptions` table (DATA_MODEL §16) and the Billing page. Boards
+  pay Camfront LLC $39/mo (or $468/yr, ACH offered as the annual rail)
+  on the PLATFORM Stripe account — a separate money path from dues,
+  which still never touch DuesLedger. Checkout and the customer portal
+  are Stripe-hosted (no card forms here). Webhook subscription events
+  share `/api/stripe/webhook` with the Connect events (each family
+  verifies against its own secret; `event.account` decides the
+  dispatch) and land in the service-only `set_subscription_from_stripe`
+  RPC, which mirrors status onto `associations.subscription_status`.
+  Founding Boards: promotion code `FOUNDINGBOARD` (100% off 3 months)
+  plus a 30-day trial on the founding checkout path — see the go-live
+  list below for exactly how the founder applies it. With no price ids
+  configured the billing code is inert and pilots run free.
 
 Nothing here is deployed, no external accounts were created for this
 build, and no real association data belongs in it yet. With no Stripe
@@ -58,10 +89,12 @@ Postgres (PGlite) that runs the real migrations unmodified:
 ```bash
 cd app/tests/db
 npm install
-npm test              # Phase 1 suite — 61/61 on 2026-12-19
-npm run test:phase2   # Phase 2 suite — 63/63 on 2026-12-19
-npm run test:phase3   # Phase 3 suite — 62/62 on 2026-12-19
-npm run test:phase4   # Phase 4 suite — 74/74 on 2026-12-19
+npm test              # Phase 1 suite — 67/67 on 2026-12-19
+npm run test:phase2   # Phase 2 suite — 69/69 on 2026-12-19
+npm run test:phase3   # Phase 3 suite — 68/68 on 2026-12-19
+npm run test:phase4   # Phase 4 suite — 80/80 on 2026-12-19
+npm run test:phase5   # Phase 5 suite — 67/67 on 2026-12-19
+npm run test:stage2   # Stage 2 billing suite — 40/40 on 2026-12-19
 
 cd app/tests/fees
 node run.mjs          # fee-quote math — 13/13 on 2026-12-18
@@ -157,6 +190,12 @@ variables (`.env.example` documents them):
 | `…000013_phase4_schema.sql` | Phase 4 tables: `votes` (options as a 2–10 item jsonb array, opens/closes window, `exclude_delinquent` flag) + `ballots` (**unique (vote_id, unit_id)** — the one-unit-one-vote backstop), `expenses` (receipt + ledger-entry links, scope trigger keeps fund/receipt/entries inside the expense's own association); `documents` gains file metadata + redaction-attestation columns; `payments` gains `check_number` |
 | `…000014_phase4_functions.sql` | The Phase 4 RPCs (security-definer): `claim_owner_portal` (magic-link back half — links owner rows whose email matches the login, grants the owner membership, idempotent), `cast_ballot` (open + window + current-owner + valid-choice + optional delinquency checks), `get_vote_results` (totals-only; owners see totals only after close, the board always), `record_expense` / `reverse_expense` (ledger entry / reversal entry — history is never edited), `set_document_visibility` (publishing to owners requires the redaction attestation), `record_manual_payment` recreated with an appended defaulted `p_check_number`; the private `documents` storage bucket + object policies (guarded on the storage schema existing — the PGlite suites skip this block by design) |
 | `…000015_phase4_rls_close.sql` | RLS for votes/ballots/expenses (ballots and expenses are write-via-RPC only; an owner sees only their own units' ballot rows); the `association_closures` tombstone (no FK to the deleted association; visible only to the person who closed it); the four safeguard triggers (`block_ledger_mutation`, `block_audit_mutation`, `enforce_not_last_board_admin`, `protect_system_funds`) learn ONE narrow exception — a DELETE excused only when the transaction-local `duesledger.closing_association` setting names that row's association, which only `close_association` sets, after the board check, the exact-legal-name confirmation, and generating the final handover export in the same transaction (with ordered pre-deletes for the RESTRICT cross-edges). UPDATEs are never excused; a client that sets the flag by hand still deletes nothing (no DELETE policy exists) |
+| `…000016_phase5_schema.sql` | Phase 5 tables: `compliance_deadlines` + `deadline_reminder_sends` (unique (deadline, days_before) — one send per threshold, ever), `resale_packets` (frozen snapshot; the freeze trigger binds service_role too), `exports` (frozen payload + 7-day window), `projects`, `announcements` (no comments table exists, by design); `associations` gains verified building facts; `add_business_days` (the FL 10-business-day resale clock) |
+| `…000017_phase5_functions.sql` | The Phase 5 RPCs: `sync_compliance_deadlines` (derives the calendar from verified facts; SIRS/milestone gated on verified 3+ stories), `generate_deadline_reminders`, `request/generate/deliver/expire_resale_packet`, `generate_full_export` (generalizes the close export; the close path itself is untouched), `get_owner_association_summary`, `get_board_directory` |
+| `…000018_phase5_rls_close.sql` | RLS for the Phase 5 tables (bookkeeper/board reads, RPC-only writes; members read projects + announcements); `close_association` recreated with exactly one change — `resale_packets` joins the ordered pre-deletes (its unit link is RESTRICT) |
+| `…000019_billing_schema.sql` | Stage 2: `subscriptions` (DATA_MODEL §16 — platform Stripe customer/subscription ids, plan `flat_39`, interval, status, pilot + founding flags, period/trial ends; Stripe ids only, never card data) |
+| `…000020_billing_functions.sql` | `link_stripe_customer` (board-gated; the customer link is sticky — a different customer id is refused) and `set_subscription_from_stripe` (service_role ONLY, like `apply_payment_transition`; maps Stripe statuses onto `subscription_status` and mirrors onto `associations` in the same transaction; `incomplete` is a no-op verdict) |
+| `…000021_billing_rls.sql` | `subscriptions` RLS: board members of the association read; owners never see platform billing; no direct writes (RPC-only) |
 
 **App** (`src/`):
 
@@ -449,6 +488,27 @@ Everything from Phase 1 (nothing was created during this build):
      payment_intent.*, checkout.session.completed, charge.refunded,
      and account.updated events; its signing secret →
      `STRIPE_CONNECT_WEBHOOK_SECRET`.
+   - **Platform billing (Stage 2):** two recurring Prices on the
+     platform account — $39/month and $468/year — with their ids in
+     `STRIPE_PRICE_ID_MONTHLY` / `STRIPE_PRICE_ID_ANNUAL` (without
+     them the billing code stays inert and pilots run free); a second
+     webhook endpoint ("Your account" scope) on the same
+     `/api/stripe/webhook` URL, subscribed to
+     customer.subscription.created/updated/deleted, invoice.paid, and
+     invoice.payment_failed; its signing secret → `STRIPE_WEBHOOK_SECRET`.
+     Also enable the Stripe **customer portal** (Settings → Billing →
+     Customer portal) so the Billing page's portal link works.
+   - **Founding Board onboarding (founder does this in Stripe):** the
+     first founding checkout creates the coupon `founding-board`
+     (100% off, 3 months) and the promotion code `FOUNDINGBOARD`
+     automatically via `ensureFoundingPromotion` — or create them by
+     hand in the dashboard (Products → Coupons) with the same ids. A
+     founding board then either types `FOUNDINGBOARD` in the
+     promo-code field at Stripe Checkout, or uses the Billing page's
+     Founding Board checkout button, which applies the code plus a
+     30-day trial automatically. Either way the board runs at $0 until
+     the trial + free months end, then converts to the regular flat
+     price unless cancelled in the portal.
    - Test-mode keys first: secret → `STRIPE_SECRET_KEY`, publishable →
      `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`. Live keys only at go-live,
      as a separate explicit decision.
