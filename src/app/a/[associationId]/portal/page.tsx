@@ -315,9 +315,9 @@ export default async function PortalPage({
           </div>
 
           <div className="card">
-            <h2>Votes</h2>
+            <h2>Polls &amp; Votes</h2>
             {votes.length === 0 ? (
-              <p className="muted">No votes are open or recently closed.</p>
+              <p className="muted">No polls or votes are open or recently closed.</p>
             ) : (
               votes.map((vote) => {
                 const results = resultsByVote.get(vote.id);
