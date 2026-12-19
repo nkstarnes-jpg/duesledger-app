@@ -49,3 +49,18 @@ export function webhookSecret(): string | null {
     null
   );
 }
+
+/** Secret of the Connect-events webhook endpoint (dues money). */
+export function connectWebhookSecret(): string | null {
+  return process.env.STRIPE_CONNECT_WEBHOOK_SECRET ?? null;
+}
+
+/**
+ * Secret of the platform-account ("Your account") webhook endpoint —
+ * the $39 subscription events. The webhook route tries each configured
+ * secret; whichever verifies decides which event family the delivery
+ * belongs to, and event.account provides a second, independent check.
+ */
+export function platformWebhookSecret(): string | null {
+  return process.env.STRIPE_WEBHOOK_SECRET ?? null;
+}
