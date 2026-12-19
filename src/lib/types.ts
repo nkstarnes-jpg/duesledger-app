@@ -638,3 +638,253 @@ export interface ImportRow {
   created_unit_id: string | null;
   created_owner_id: string | null;
 }
+
+// ---------------------------------------------------------------------------
+// Phase 5: compliance deadlines, resale packets, exports, projects,
+// announcements, and the owner-portal summary reads.
+// ---------------------------------------------------------------------------
+
+export type DeadlineType =
+  | "annual_meeting"
+  | "budget_adoption"
+  | "state_annual_report"
+  | "insurance_renewal"
+  | "sirs_due"
+  | "milestone_inspection"
+  | "records_posting"
+  | "resale_packet_due"
+  | "custom";
+
+export type DeadlineStatus = "upcoming" | "due_soon" | "overdue" | "done";
+
+export interface ComplianceDeadline {
+  id: string;
+  association_id: string;
+  deadline_type: DeadlineType;
+  due_date: string;
+  source: string;
+  source_ref: string | null;
+  status: DeadlineStatus;
+  reminder_schedule: { days?: number[] } | null;
+  completed_at: string | null;
+  completed_by_user_id: string | null;
+  created_by_user_id: string | null;
+  created_at: string;
+}
+
+export interface DeadlineReminderSend {
+  id: string;
+  association_id: string;
+  deadline_id: string;
+  days_before: number;
+  recipient_roles: string[];
+  sent_at: string;
+}
+
+export type ResalePacketStatus =
+  | "requested"
+  | "generated"
+  | "delivered"
+  | "expired";
+
+export interface ResalePacket {
+  id: string;
+  association_id: string;
+  unit_id: string;
+  requested_by: string;
+  requested_by_contact: string | null;
+  requested_at: string;
+  due_at: string;
+  status: ResalePacketStatus;
+  snapshot: ResalePacketSnapshot | null;
+  document_id: string | null;
+  delivered_to: string | null;
+  delivered_at: string | null;
+  created_by_user_id: string | null;
+  created_at: string;
+}
+
+export interface ResalePacketSnapshot {
+  packet: {
+    kind: string;
+    generated_at: string;
+    requested_at: string;
+    due_at: string;
+    requested_by: string;
+    turnaround: string;
+  };
+  association: {
+    legal_name: string;
+    display_name: string;
+    association_type: string;
+    address_line: string | null;
+    city: string | null;
+    state: string | null;
+    zip: string | null;
+    unit_count: number;
+  };
+  unit: { unit_label: string; building: string | null };
+  owner: {
+    display_name: string;
+    mailing_address: string | null;
+    ownership_start: string;
+  } | null;
+  balance: { amount_due: number; as_of: string };
+  open_charges: Array<{
+    period: string;
+    amount: number;
+    operating_portion: number;
+    reserve_portion: number;
+    due_date: string;
+    status: string;
+  }>;
+  dues: Array<{
+    name: string;
+    amount_per_unit: number;
+    cadence: string;
+    operating_portion: number;
+    reserve_portion: number;
+    special_assessment: boolean;
+    effective_from: string;
+    effective_to: string | null;
+    late_fee_rule: unknown;
+  }>;
+  funds: Array<{ name: string; fund_type: string; balance: number }>;
+  pending_items: string[];
+}
+
+export type ExportScope = "full" | "treasurer_handover" | "owner_ledger";
+
+export interface AssociationExport {
+  id: string;
+  association_id: string;
+  requested_by_user_id: string | null;
+  scope: ExportScope;
+  format: string;
+  payload: ExportPayload;
+  generated_at: string;
+  download_expires_at: string;
+}
+
+export interface ExportPayload {
+  export: {
+    scope: ExportScope;
+    generated_at: string;
+    generated_by_user_id: string | null;
+    association_id: string;
+  };
+  association: Record<string, unknown> | null;
+  units: Array<Record<string, unknown>>;
+  owners: Array<Record<string, unknown>>;
+  funds: Array<{
+    id: string;
+    name: string;
+    fund_type: string;
+    is_system: boolean;
+    balance: number;
+  }>;
+  dues_schedules: Array<Record<string, unknown>>;
+  charges: Array<Record<string, unknown>>;
+  payments: Array<Record<string, unknown>>;
+  ledger_entries: Array<Record<string, unknown>>;
+  documents: Array<Record<string, unknown>>;
+  deadlines: Array<Record<string, unknown>>;
+  board: Array<{
+    name: string | null;
+    email: string | null;
+    role: string;
+    is_primary_contact: boolean;
+  }>;
+  reserve_status: { reserve_balance: number } | null;
+}
+
+export type ProjectStatus =
+  | "planned"
+  | "scheduled"
+  | "in_progress"
+  | "on_hold"
+  | "completed";
+
+export interface Project {
+  id: string;
+  association_id: string;
+  title: string;
+  status: ProjectStatus;
+  scheduled_date: string | null;
+  note: string;
+  created_by_user_id: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Announcement {
+  id: string;
+  association_id: string;
+  title: string;
+  body: string;
+  published_at: string;
+  created_by_user_id: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface OwnerAssociationSummary {
+  association: { display_name: string; unit_count: number };
+  funds: { operating_balance: number; reserve_balance: number };
+  reserve: {
+    study_type: string;
+    study_date: string;
+    next_due_date: string | null;
+    required_total: number;
+    reserve_balance: number;
+    percent_funded: number | null;
+    shortfall: number | null;
+  } | null;
+  budget: {
+    schedules: Array<{
+      name: string;
+      amount_per_unit: number;
+      cadence: string;
+      operating_portion: number;
+      reserve_portion: number;
+      special_assessment: boolean;
+      annual_per_unit: number;
+    }>;
+    unit_count: number;
+    annual_dues_total: number;
+  };
+}
+
+export interface BoardDirectoryEntry {
+  name: string | null;
+  role: string;
+  is_primary_contact: boolean;
+}
+
+// ---------------------------------------------------------------------------
+// Stage 2 — $39/mo platform billing (DATA_MODEL §16)
+// ---------------------------------------------------------------------------
+
+export type BillingInterval = "monthly" | "annual";
+
+export type SubscriptionStatus =
+  | "pilot"
+  | "active"
+  | "past_due"
+  | "cancelled";
+
+export interface Subscription {
+  id: string;
+  association_id: string;
+  stripe_customer_id: string | null;
+  stripe_subscription_id: string | null;
+  plan: string;
+  billing_interval: BillingInterval;
+  status: SubscriptionStatus;
+  is_pilot: boolean;
+  founding_board: boolean;
+  current_period_end: string | null;
+  trial_end: string | null;
+  created_at: string;
+  updated_at: string;
+}
