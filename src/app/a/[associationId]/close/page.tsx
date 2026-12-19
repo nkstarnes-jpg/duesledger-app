@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getBoardMembership } from "@/lib/associations";
 import { formatMoney, toNumber } from "@/lib/format";
+import { getChargeBalances } from "@/lib/charges";
 import type { FundBalance } from "@/lib/types";
 import { closeAssociation } from "./actions";
 
@@ -26,12 +27,32 @@ export default async function ClosePage({
     .maybeSingle();
   if (!association) notFound();
 
+  // What a closing association actually holds is CASH
+  // (fund_cash_balances); what owners still owe is its own line, from
+  // the same shared charge-balance computation as Home and Dues. (The
+  // closure record the close itself writes keeps the final book
+  // balances — that is the permanent record, and the export in Step 1
+  // carries the full books.)
   const { data: balancesData } = await supabase
-    .from("fund_balances")
+    .from("fund_cash_balances")
     .select("association_id, fund_id, fund_type, name, balance")
     .eq("association_id", associationId)
     .is("parent_fund_id", null);
   const balances = (balancesData ?? []) as unknown as FundBalance[];
+
+  const { data: chargesData } = await supabase
+    .from("charges")
+    .select("id, amount")
+    .eq("association_id", associationId);
+  const allCharges = (chargesData ?? []) as unknown as {
+    id: string;
+    amount: number;
+  }[];
+  const chargeBalances = await getChargeBalances(supabase, allCharges);
+  const owedByOwners = allCharges.reduce(
+    (sum, c) => sum + Math.max(chargeBalances.get(c.id)?.balance ?? 0, 0),
+    0,
+  );
 
   const closeBound = closeAssociation.bind(null, associationId);
 
@@ -59,14 +80,18 @@ export default async function ClosePage({
             {balances.map((b) => (
               <tr key={b.fund_id}>
                 <td>{b.name}</td>
-                <td>{formatMoney(toNumber(b.balance))}</td>
+                <td>Cash {formatMoney(toNumber(b.balance))}</td>
               </tr>
             ))}
           </tbody>
         </table>
+        <p>
+          <strong>Owed by owners: {formatMoney(owedByOwners)}</strong>
+        </p>
         <p className="small muted">
-          Fund balances above are the ledger&rsquo;s current book
-          balances (opening cash + charges − payments − expenses). If a
+          Cash above is money that has actually arrived and not yet
+          gone out. What owners still owe is listed separately — it is
+          not counted as cash, and closing does not collect it. If a
           fund still holds money, the association&rsquo;s own process —
           refunds to owners, final bills, the dissolution vote your
           documents require — comes first. DuesLedger never holds the
