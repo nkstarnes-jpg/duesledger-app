@@ -14,6 +14,12 @@ export async function GET(request: Request) {
     const supabase = await createClient();
     const { error } = await supabase.auth.exchangeCodeForSession(code);
     if (!error) {
+      // Phase 4: a homeowner who arrived by magic link gets their owner
+      // records claimed here — the RPC links every owners row whose
+      // email matches the login and grants the read-only 'owner'
+      // membership. Idempotent; a no-op for board logins and for
+      // emails no association has on file.
+      await supabase.rpc("claim_owner_portal");
       return NextResponse.redirect(`${origin}${next}`);
     }
   }
