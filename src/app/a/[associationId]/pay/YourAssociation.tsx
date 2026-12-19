@@ -175,21 +175,28 @@ export default async function YourAssociation({
                   <td>
                     Reserves vs. the reserve study ({summary.reserve.study_type})
                   </td>
-                  <td>
-                    {summary.reserve.percent_funded !== null
-                      ? `${Number(summary.reserve.percent_funded).toFixed(2)}% funded`
-                      : "—"}
-                    <span className="muted small">
-                      {" "}
-                      — {formatMoney(Number(summary.reserve.reserve_balance))}{" "}
-                      of {formatMoney(Number(summary.reserve.required_total))}{" "}
-                      the study calls for
-                      {summary.reserve.shortfall &&
-                      Number(summary.reserve.shortfall) > 0
-                        ? ` (${formatMoney(Number(summary.reserve.shortfall))} to go)`
-                        : ""}
-                    </span>
-                  </td>
+                  {Number(summary.reserve.required_total) === 0 ? (
+                    <td>
+                      The study&rsquo;s parts aren&rsquo;t entered yet —
+                      add them under Reserves to see the target.
+                    </td>
+                  ) : (
+                    <td>
+                      {summary.reserve.percent_funded !== null
+                        ? `${Number(summary.reserve.percent_funded).toFixed(2)}% funded`
+                        : "—"}
+                      <span className="muted small">
+                        {" "}
+                        — {formatMoney(Number(summary.reserve.reserve_balance))}{" "}
+                        of {formatMoney(Number(summary.reserve.required_total))}{" "}
+                        the study calls for
+                        {summary.reserve.shortfall &&
+                        Number(summary.reserve.shortfall) > 0
+                          ? ` (${formatMoney(Number(summary.reserve.shortfall))} to go)`
+                          : ""}
+                      </span>
+                    </td>
+                  )}
                 </tr>
               ) : null}
             </tbody>
