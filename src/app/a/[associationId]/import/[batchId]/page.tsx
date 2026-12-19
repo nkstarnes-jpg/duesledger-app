@@ -58,7 +58,10 @@ export default async function BatchReviewPage({
       <h1>Review import batch</h1>
       <p className="muted">
         {batch.file_name ?? "Uploaded roster"} · staged{" "}
-        {new Date(batch.created_at).toLocaleString()} · {batch.total_rows}{" "}
+        {new Date(batch.created_at).toLocaleString("en-US", {
+          timeZoneName: "short",
+        })}{" "}
+        · {batch.total_rows}{" "}
         rows · opening balances total {formatMoney(openingTotal)}
       </p>
 
@@ -76,7 +79,7 @@ export default async function BatchReviewPage({
         <div className="notice info">
           Signed off
           {batch.treasurer_signoff_at
-            ? ` on ${new Date(batch.treasurer_signoff_at).toLocaleString()}`
+            ? ` on ${new Date(batch.treasurer_signoff_at).toLocaleString("en-US", { timeZoneName: "short" })}`
             : ""}
           . Still nothing in the books — committing is the step that posts
           the opening balances.
@@ -86,7 +89,7 @@ export default async function BatchReviewPage({
         <div className="notice info">
           Committed
           {batch.committed_at
-            ? ` on ${new Date(batch.committed_at).toLocaleString()}`
+            ? ` on ${new Date(batch.committed_at).toLocaleString("en-US", { timeZoneName: "short" })}`
             : ""}
           . The units and owners are on the roster and the opening balances
           are in the ledger as opening-balance entries.
