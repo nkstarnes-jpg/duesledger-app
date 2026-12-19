@@ -54,7 +54,8 @@ export default async function HomePage() {
                     {a.legal_name}
                     <br />
                     {a.city ? `${a.city}, ` : ""}
-                    {a.state ?? ""} · {a.unit_count} units · your role:{" "}
+                    {a.state ?? ""} · {a.unit_count} unit
+                    {a.unit_count === 1 ? "" : "s"} · your role:{" "}
                     {role.replace("_", " ")}
                   </p>
                   <div className="btn-row">
