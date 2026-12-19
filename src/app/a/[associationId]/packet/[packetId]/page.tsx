@@ -85,7 +85,8 @@ export default async function PacketDetailPage({
         {a.legal_name}
         {a.address_line ? ` · ${a.address_line}` : ""}
         {a.city ? `, ${a.city}` : ""}
-        {a.state ? `, ${a.state}` : ""} {a.zip ?? ""} · {a.unit_count} units
+        {a.state ? `, ${a.state}` : ""} {a.zip ?? ""} · {a.unit_count} unit
+        {a.unit_count === 1 ? "" : "s"}
         <br />
         Generated{" "}
         {new Date(s.generated_at).toLocaleString("en-US", {
