@@ -116,7 +116,7 @@ export async function finalizeDocumentUpload(
   if (error) return { error: error.message };
 
   revalidatePath(`/a/${associationId}/documents`);
-  revalidatePath(`/a/${associationId}/portal`);
+  revalidatePath(`/a/${associationId}/pay`);
   return { ok: true };
 }
 
@@ -144,7 +144,7 @@ export async function setDocumentVisibility(
   if (error) back(associationId, error.message);
 
   revalidatePath(`/a/${associationId}/documents`);
-  revalidatePath(`/a/${associationId}/portal`);
+  revalidatePath(`/a/${associationId}/pay`);
 }
 
 // Remove a document: storage object first (service client; the row is
@@ -175,5 +175,5 @@ export async function deleteDocument(associationId: string, formData: FormData) 
   if (error) back(associationId, error.message);
 
   revalidatePath(`/a/${associationId}/documents`);
-  revalidatePath(`/a/${associationId}/portal`);
+  revalidatePath(`/a/${associationId}/pay`);
 }
