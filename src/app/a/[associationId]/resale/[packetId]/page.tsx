@@ -93,7 +93,9 @@ export default async function ResalePacketPage({
         </p>
         <p className="muted small">
           The unit&rsquo;s ledger balance as of{" "}
-          {new Date(snap.balance.as_of).toLocaleString("en-US")}, frozen
+          {new Date(snap.balance.as_of).toLocaleString("en-US", {
+            timeZoneName: "short",
+          })}, frozen
           when this packet was generated.
         </p>
         <h3>Open charges</h3>
