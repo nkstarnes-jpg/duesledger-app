@@ -16,6 +16,27 @@ import {
   updateReminderDraft,
 } from "./actions";
 
+// Unit labels in the order a person reads them: 1, 2, 3, … 10, 11 —
+// digit runs compare as numbers, everything else as text. (The ageing
+// view's own ordering put units out of order — 1, 3, 2 — on the
+// Dec 19 shakedown.)
+function naturalUnitCompare(a: string, b: string): number {
+  const chunks = (s: string) => s.match(/\d+|\D+/g) ?? [];
+  const ac = chunks(a);
+  const bc = chunks(b);
+  for (let i = 0; i < Math.min(ac.length, bc.length); i++) {
+    const x = ac[i];
+    const y = bc[i];
+    if (/^\d+$/.test(x) && /^\d+$/.test(y)) {
+      const d = Number(x) - Number(y);
+      if (d !== 0) return d;
+    } else if (x !== y) {
+      return x < y ? -1 : 1;
+    }
+  }
+  return ac.length - bc.length;
+}
+
 export default async function DelinquencyPage({
   params,
   searchParams,
@@ -39,9 +60,11 @@ export default async function DelinquencyPage({
     .eq("association_id", associationId)
     .order("days_over_90", { ascending: false })
     .order("total_balance", { ascending: false });
-  const ageing = ((ageingData ?? []) as unknown as UnitAgeing[]).filter(
-    (a) => toNumber(a.total_balance) > 0 || toNumber(a.total_outstanding) > 0,
-  );
+  const ageing = ((ageingData ?? []) as unknown as UnitAgeing[])
+    .filter(
+      (a) => toNumber(a.total_balance) > 0 || toNumber(a.total_outstanding) > 0,
+    )
+    .sort((x, y) => naturalUnitCompare(x.unit_label, y.unit_label));
 
   const totals = ageing.reduce(
     (acc, a) => ({
@@ -60,7 +83,9 @@ export default async function DelinquencyPage({
     .select("id, unit_label")
     .eq("association_id", associationId)
     .order("unit_label", { ascending: true });
-  const units = (unitsData ?? []) as Pick<Unit, "id" | "unit_label">[];
+  const units = ((unitsData ?? []) as Pick<Unit, "id" | "unit_label">[]).sort(
+    (x, y) => naturalUnitCompare(x.unit_label, y.unit_label),
+  );
   const unitLabel = new Map(units.map((u) => [u.id, u.unit_label]));
 
   const { data: draftsData } = await supabase
