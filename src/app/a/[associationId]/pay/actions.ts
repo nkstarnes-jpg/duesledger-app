@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
+import { getChargeBalances } from "@/lib/charges";
 import { getMembership } from "@/lib/associations";
 import { fixtureMode } from "@/lib/stripe/server";
 import {
@@ -33,28 +34,25 @@ async function baseUrl(): Promise<string> {
   return `${proto}://${host}`;
 }
 
-/** How much of one charge is still owed (amount minus succeeded allocations). */
+/**
+ * How much of one charge is still owed — the shared balance from
+ * lib/charges: dues remainder PLUS any late fee on the charge, so a
+ * per-charge payment settles the whole charge, never just the dues.
+ */
 async function chargeOutstanding(
   supabase: Awaited<ReturnType<typeof createClient>>,
   chargeId: string,
 ): Promise<number> {
   const { data: charge } = await supabase
     .from("charges")
-    .select("amount")
+    .select("id, amount")
     .eq("id", chargeId)
     .maybeSingle();
   if (!charge) return 0;
-  const { data: allocations } = await supabase
-    .from("payment_allocations")
-    .select("amount, payments!inner(status)")
-    .eq("charge_id", chargeId);
-  const paid = ((allocations ?? []) as unknown as {
-    amount: number | string;
-    payments: { status: string };
-  }[])
-    .filter((a) => a.payments.status === "succeeded")
-    .reduce((s, a) => s + toNumber(a.amount), 0);
-  return Math.max(0, toNumber(charge.amount) - paid);
+  const balances = await getChargeBalances(supabase, [
+    charge as { id: string; amount: number | string },
+  ]);
+  return balances.get(chargeId)?.balance ?? 0;
 }
 
 /**
