@@ -180,7 +180,7 @@ export default async function BankPage({
       {notice ? <div className="notice info">{notice}</div> : null}
 
       <div className="card">
-        <h2>Balances: cache vs. the ledger</h2>
+        <h2>Balances: bank statement vs. the books</h2>
         <p className="muted small">
           Balances are always derived from the immutable ledger. The
           cache is only a mirror for fast reads — verification recomputes
