@@ -374,9 +374,9 @@ function LandingPage() {
         <h2 className="lp-h2">Contact &amp; support</h2>
         <p className="lp-section-lede">
           Support is by email, and a human answers — at pilot size, the
-          founder is the support desk. Boards in the pilot get the support
-          address when they sign up.
-          {/* Support email address to be added here once provisioned. */}
+          founder is the support desk. Email us at{" "}
+          <a href="mailto:support@duesledger.com">support@duesledger.com</a>{" "}
+          and we&rsquo;ll get back to you.
         </p>
       </section>
 
