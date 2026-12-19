@@ -196,7 +196,7 @@ export default async function DelinquencyPage({
       {notice ? <div className="notice info">{notice}</div> : null}
 
       <div className="card">
-        <h2>Ageing</h2>
+        <h2>Aging</h2>
         {ageing.length === 0 ? (
           <p className="muted">
             Nobody owes anything right now. (Balances include late fees;
