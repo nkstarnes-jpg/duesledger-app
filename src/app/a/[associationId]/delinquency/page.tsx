@@ -2,7 +2,13 @@ import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getBoardMembership } from "@/lib/associations";
 import { formatMoney, toNumber } from "@/lib/format";
-import type { ReminderDraft, Unit, UnitAgeing } from "@/lib/types";
+import type {
+  Charge,
+  DuesSchedule,
+  ReminderDraft,
+  Unit,
+  UnitAgeing,
+} from "@/lib/types";
 import {
   applyLateFees,
   createReminderDraft,
@@ -67,6 +73,98 @@ export default async function DelinquencyPage({
     .limit(25);
   const drafts = (draftsData ?? []) as unknown as ReminderDraft[];
 
+  // Which units have a charge that could still take a late fee —
+  // the same test the apply_late_fees RPC runs before it posts one:
+  // past the schedule's grace period, money still owed, no late fee
+  // posted yet, and the rule's fee works out to more than zero.
+  const { data: openChargesData } = await supabase
+    .from("charges")
+    .select("id, unit_id, schedule_id, due_date, amount")
+    .eq("association_id", associationId)
+    .in("status", ["open", "partially_paid"]);
+  const openCharges = (openChargesData ?? []) as unknown as Pick<
+    Charge,
+    "id" | "unit_id" | "schedule_id" | "due_date" | "amount"
+  >[];
+
+  const { data: schedulesData } = await supabase
+    .from("dues_schedules")
+    .select("id, late_fee_rule")
+    .eq("association_id", associationId);
+  const ruleBySchedule = new Map(
+    (
+      (schedulesData ?? []) as unknown as Pick<
+        DuesSchedule,
+        "id" | "late_fee_rule"
+      >[]
+    ).map((s) => [s.id, s.late_fee_rule ?? {}]),
+  );
+
+  const { data: feeEntriesData } = await supabase
+    .from("ledger_entries")
+    .select("source_id")
+    .eq("association_id", associationId)
+    .eq("source_type", "charge")
+    .eq("entry_type", "late_fee");
+  const feeAlreadyPosted = new Set(
+    ((feeEntriesData ?? []) as unknown as { source_id: string }[]).map(
+      (e) => e.source_id,
+    ),
+  );
+
+  const openChargeIds = openCharges.map((c) => c.id);
+  const { data: delinqAllocData } = await supabase
+    .from("payment_allocations")
+    .select("charge_id, amount, payments!inner(status)")
+    .in(
+      "charge_id",
+      openChargeIds.length > 0
+        ? openChargeIds
+        : ["00000000-0000-0000-0000-000000000000"],
+    );
+  const paidByCharge = new Map<string, number>();
+  for (const a of (delinqAllocData ?? []) as unknown as {
+    charge_id: string;
+    amount: number | string;
+    payments: { status: string };
+  }[]) {
+    if (a.payments.status === "succeeded") {
+      paidByCharge.set(
+        a.charge_id,
+        (paidByCharge.get(a.charge_id) ?? 0) + toNumber(a.amount),
+      );
+    }
+  }
+
+  const todayMs = new Date(
+    `${new Date().toISOString().slice(0, 10)}T00:00:00Z`,
+  ).getTime();
+  const lateFeeEligibleByUnit = new Map<string, number>();
+  for (const c of openCharges) {
+    if (!c.schedule_id) continue;
+    const rule = ruleBySchedule.get(c.schedule_id) ?? {};
+    const graceDays = rule.grace_days ?? 0;
+    const dueMs = new Date(`${c.due_date}T00:00:00Z`).getTime();
+    if (todayMs <= dueMs + graceDays * 86_400_000) continue;
+    if (feeAlreadyPosted.has(c.id)) continue;
+    const outstanding =
+      toNumber(c.amount) - (paidByCharge.get(c.id) ?? 0);
+    if (outstanding <= 0) continue;
+    let fee =
+      rule.fee_type === "percent"
+        ? Math.round(((outstanding * (rule.fee_percent ?? 0)) / 100) * 100) /
+          100
+        : (rule.fee_amount ?? 0);
+    if (rule.cap_amount !== undefined && rule.cap_amount !== null) {
+      fee = Math.min(fee, rule.cap_amount);
+    }
+    if (fee <= 0) continue;
+    lateFeeEligibleByUnit.set(
+      c.unit_id,
+      (lateFeeEligibleByUnit.get(c.unit_id) ?? 0) + 1,
+    );
+  }
+
   const lateFeesBound = applyLateFees.bind(null, associationId);
   const createDraftBound = createReminderDraft.bind(null, associationId);
   const updateDraftBound = updateReminderDraft.bind(null, associationId);
@@ -114,9 +212,24 @@ export default async function DelinquencyPage({
               </tr>
             </thead>
             <tbody>
-              {ageing.map((a) => (
+              {ageing.map((a) => {
+                const eligibleFees =
+                  lateFeeEligibleByUnit.get(a.unit_id) ?? 0;
+                return (
                 <tr key={a.unit_id}>
-                  <td>{a.unit_label}</td>
+                  <td>
+                    {a.unit_label}
+                    {eligibleFees > 0 ? (
+                      <>
+                        <br />
+                        <span className="small muted">
+                          {eligibleFees === 1
+                            ? "A late fee can be applied to this charge."
+                            : "A late fee can be applied to these charges."}
+                        </span>
+                      </>
+                    ) : null}
+                  </td>
                   <td>{formatMoney(a.current_amount)}</td>
                   <td>{formatMoney(a.days_1_30)}</td>
                   <td>{formatMoney(a.days_31_60)}</td>
@@ -126,7 +239,8 @@ export default async function DelinquencyPage({
                   <td>{formatMoney(a.total_balance)}</td>
                   <td className="small">{a.oldest_due_date ?? "—"}</td>
                 </tr>
-              ))}
+                );
+              })}
               <tr>
                 <td>
                   <strong>Total</strong>
