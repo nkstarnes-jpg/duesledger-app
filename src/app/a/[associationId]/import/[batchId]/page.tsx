@@ -158,7 +158,7 @@ export default async function BatchReviewPage({
 
       {batch.status === "in_review" ? (
         <div className="card">
-          <h2>Treasurer sign-off</h2>
+          <h2>Confirm the list</h2>
           {batch.error_rows > 0 ? (
             <>
               <p>
