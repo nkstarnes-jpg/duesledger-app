@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getBoardMembership } from "@/lib/associations";
 import { formatMoney, toNumber } from "@/lib/format";
+import { naturalUnitCompare } from "@/lib/units";
 import type {
   Charge,
   DuesSchedule,
@@ -15,27 +16,6 @@ import {
   setReminderDraftStatus,
   updateReminderDraft,
 } from "./actions";
-
-// Unit labels in the order a person reads them: 1, 2, 3, … 10, 11 —
-// digit runs compare as numbers, everything else as text. (The ageing
-// view's own ordering put units out of order — 1, 3, 2 — on the
-// Dec 19 shakedown.)
-function naturalUnitCompare(a: string, b: string): number {
-  const chunks = (s: string) => s.match(/\d+|\D+/g) ?? [];
-  const ac = chunks(a);
-  const bc = chunks(b);
-  for (let i = 0; i < Math.min(ac.length, bc.length); i++) {
-    const x = ac[i];
-    const y = bc[i];
-    if (/^\d+$/.test(x) && /^\d+$/.test(y)) {
-      const d = Number(x) - Number(y);
-      if (d !== 0) return d;
-    } else if (x !== y) {
-      return x < y ? -1 : 1;
-    }
-  }
-  return ac.length - bc.length;
-}
 
 export default async function DelinquencyPage({
   params,
