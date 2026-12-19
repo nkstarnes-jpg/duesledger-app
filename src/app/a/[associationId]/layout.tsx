@@ -82,6 +82,24 @@ export default async function AssociationLayout({
             <Link className="btn secondary" href={`/a/${associationId}/expenses`}>
               Expenses
             </Link>
+            <Link className="btn secondary" href={`/a/${associationId}/compliance`}>
+              Compliance
+            </Link>
+            <Link className="btn secondary" href={`/a/${associationId}/resale`}>
+              Resale
+            </Link>
+            <Link className="btn secondary" href={`/a/${associationId}/projects`}>
+              Projects
+            </Link>
+            <Link className="btn secondary" href={`/a/${associationId}/announcements`}>
+              Announcements
+            </Link>
+            <Link className="btn secondary" href={`/a/${associationId}/export`}>
+              Export
+            </Link>
+            <Link className="btn secondary" href={`/a/${associationId}/billing`}>
+              Billing
+            </Link>
             <Link className="btn secondary" href={`/a/${associationId}/close`}>
               Close
             </Link>
@@ -95,6 +113,11 @@ export default async function AssociationLayout({
         </Link>
       </div>
       {children}
+      <p className="small muted no-print" style={{ marginTop: "2rem" }}>
+        Need help? Email{" "}
+        <a href="mailto:support@duesledger.com">support@duesledger.com</a>{" "}
+        — a person answers.
+      </p>
     </>
   );
 }
