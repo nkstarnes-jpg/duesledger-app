@@ -56,6 +56,17 @@ export default async function DashboardPage({
     .limit(1)
     .maybeSingle();
 
+  const { data: subscriptionData } = await supabase
+    .from("subscriptions")
+    .select("status, billing_interval, founding_board")
+    .eq("association_id", associationId)
+    .maybeSingle();
+  const subscription = subscriptionData as {
+    status: string;
+    billing_interval: string;
+    founding_board: boolean;
+  } | null;
+
   if (!operating && fundRows.length === 0) {
     // Association exists (layout checked membership) but funds are missing —
     // should not happen because create_association makes them atomically.
@@ -133,6 +144,48 @@ export default async function DashboardPage({
       </div>
 
       <div className="card">
+        <h2>DuesLedger billing</h2>
+        <p className="muted">
+          {subscription?.status === "active" ? (
+            <>
+              Subscription <strong>active</strong> —{" "}
+              {subscription.billing_interval === "annual"
+                ? "$468/year"
+                : "$39/month"}
+              , flat, no per-unit fees.
+              {subscription.founding_board ? " Founding Board." : ""}
+            </>
+          ) : subscription?.status === "past_due" ? (
+            <>
+              Subscription <strong>past due</strong> — update the payment
+              method on the Billing page so the association stays live.
+            </>
+          ) : subscription?.status === "cancelled" ? (
+            <>
+              Subscription <strong>cancelled</strong> — resubscribe on
+              the Billing page to restore full service.
+            </>
+          ) : (
+            <>
+              Pilot — running free
+              {subscription?.founding_board
+                ? " as a Founding Board"
+                : ""}
+              . Subscribe any time; it&rsquo;s a flat $39/month.
+            </>
+          )}
+        </p>
+        <div className="btn-row">
+          <Link
+            className="btn secondary"
+            href={`/a/${associationId}/billing`}
+          >
+            Billing
+          </Link>
+        </div>
+      </div>
+
+      <div className="card">
         <h2>Where things stand</h2>
         <p className="muted">
           Accounts, roster, and the two-fund ledger are live (Phase 1),
@@ -141,8 +194,11 @@ export default async function DashboardPage({
           Payments page, and owners pay from their Pay dues page. Phase 3
           adds the reserve tracker (percent-funded against the study),
           bank reconciliation, and the one-click treasurer packet on the
-          Packet page. The full owner portal and the Florida deadline
-          calendar come in later phases.
+          Packet page. Phase 4 adds owner ballots (Polls &amp; Votes) and
+          expense tracking; Phase 5 adds the Florida compliance calendar,
+          resale packets, the full export, projects, and announcements —
+          and this dashboard&rsquo;s Billing page is where the flat $39
+          subscription lives.
         </p>
       </div>
     </>
