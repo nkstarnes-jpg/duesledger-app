@@ -10,7 +10,8 @@ import type {
   Unit,
   UnitBalance,
 } from "@/lib/types";
-import { setAutopay, simulatePayment, startPayment } from "./actions";
+import { claimMyUnit, setAutopay, simulatePayment, startPayment } from "./actions";
+import YourAssociation from "./YourAssociation";
 
 interface ChargeWithOwed extends Charge {
   owed: number;
@@ -57,9 +58,59 @@ export default async function PayPage({
     .is("ownership_end", null);
   const myOwners = (myOwnersData ?? []) as unknown as Owner[];
 
+  // Units for everything below (payment cards + Your association).
+  const myUnitIds = myOwners.map((o) => o.unit_id);
+  const { data: myUnitsData } = await supabase
+    .from("units")
+    .select("id, association_id, unit_label, building, dues_amount_override, created_at")
+    .eq("association_id", associationId)
+    .in(
+      "id",
+      myUnitIds.length > 0
+        ? myUnitIds
+        : ["00000000-0000-0000-0000-000000000000"],
+    );
+  const unitById = new Map(
+    ((myUnitsData ?? []) as unknown as Unit[]).map((u) => [u.id, u]),
+  );
+
+  // Unclaimed owner records whose email matches this login: the board
+  // typed the owner's email on the roster, but the owner has not
+  // linked it to their login yet. Those get the one-tap claim card
+  // below instead of a dead end.
+  let unclaimed: { owner: Owner; unit: Unit | null }[] = [];
+  if (myOwners.length === 0 && user?.email) {
+    const { data: unclaimedData } = await supabase
+      .from("owners")
+      .select(
+        "id, association_id, unit_id, display_name, email, phone, mailing_address, ownership_start, ownership_end, portal_user_id",
+      )
+      .eq("association_id", associationId)
+      .ilike("email", user.email)
+      .is("portal_user_id", null)
+      .is("ownership_end", null);
+    const unclaimedOwners = (unclaimedData ?? []) as unknown as (Owner & {
+      portal_user_id: string | null;
+    })[];
+    if (unclaimedOwners.length > 0) {
+      const { data: unclaimedUnitsData } = await supabase
+        .from("units")
+        .select("id, association_id, unit_label, building, dues_amount_override, created_at")
+        .in("id", unclaimedOwners.map((o) => o.unit_id));
+      const unclaimedUnitById = new Map(
+        ((unclaimedUnitsData ?? []) as unknown as Unit[]).map((u) => [u.id, u]),
+      );
+      unclaimed = unclaimedOwners.map((owner) => ({
+        owner,
+        unit: unclaimedUnitById.get(owner.unit_id) ?? null,
+      }));
+    }
+  }
+
   const startBound = startPayment.bind(null, associationId);
   const simulateBound = simulatePayment.bind(null, associationId);
   const autopayBound = setAutopay.bind(null, associationId);
+  const claimBound = claimMyUnit.bind(null, associationId);
 
   return (
     <>
@@ -90,25 +141,47 @@ export default async function PayPage({
         </div>
       ) : null}
 
-      {myOwners.length === 0 ? (
+      {myOwners.length === 0 && unclaimed.length === 0 ? (
         <div className="card">
           <h2>No unit is linked to your login yet</h2>
           <p className="muted">
             Your board links your owner record to your login. Once they
             do, your balance and pay buttons appear here. (Board members:
-            owner balances and payments live under Roster and Payments.)
+            owner balances and payments live under People and Payments.)
           </p>
         </div>
       ) : null}
 
+      {myOwners.length === 0
+        ? unclaimed.map(({ owner, unit }) => (
+            <div className="card" key={owner.id}>
+              <h2>Is this your unit?</h2>
+              <p>
+                <strong>{unit?.unit_label ?? "Your unit"}</strong>
+                {unit?.building ? (
+                  <span className="muted"> · {unit.building}</span>
+                ) : null}
+                {" — "}listed under {owner.display_name}, with this
+                login&rsquo;s email address on file.
+              </p>
+              <form action={claimBound}>
+                <div className="btn-row">
+                  <button className="btn" type="submit">
+                    Yes — link this unit to my login
+                  </button>
+                </div>
+              </form>
+              <p className="small muted">
+                Not yours? Don&rsquo;t tap — ask your board to check the
+                email they have for the owner.
+              </p>
+            </div>
+          ))
+        : null}
+
       {await Promise.all(
         myOwners.map(async (owner) => {
-          const { data: unitData } = await supabase
-            .from("units")
-            .select("id, association_id, unit_label, building, dues_amount_override, created_at")
-            .eq("id", owner.unit_id)
-            .maybeSingle();
-          const unit = unitData as unknown as Unit | null;
+          const unit = unitById.get(owner.unit_id) ?? null;
 
           const { data: balanceData } = await supabase
             .from("unit_balances")
@@ -441,6 +514,14 @@ export default async function PayPage({
           );
         }),
       )}
+
+      {myOwners.length > 0 ? (
+        <YourAssociation
+          associationId={associationId}
+          myUnitIds={myUnitIds}
+          unitById={unitById}
+        />
+      ) : null}
     </>
   );
 }
