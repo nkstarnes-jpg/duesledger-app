@@ -64,7 +64,7 @@ export default function TermsPage() {
             and card fees charged by the processor) is passed through at
             cost, with no markup by DuesLedger. The exact fee is disclosed to
             the owner before they pay — for example, a $250 dues payment by
-            bank transfer costs the owner $2. The board may choose whether
+            bank transfer costs the owner $2.02. The board may choose whether
             card payments are enabled for its association.
           </li>
         </ul>
