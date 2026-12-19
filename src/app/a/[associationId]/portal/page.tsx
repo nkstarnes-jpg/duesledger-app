@@ -4,10 +4,14 @@ import { createClient } from "@/lib/supabase/server";
 import { getMembership } from "@/lib/associations";
 import { formatMoney, toNumber } from "@/lib/format";
 import type {
+  Announcement,
   AssociationDocument,
   Ballot,
+  BoardDirectoryEntry,
   Owner,
+  OwnerAssociationSummary,
   Payment,
+  Project,
   Unit,
   UnitBalance,
   Vote,
@@ -148,6 +152,40 @@ export default async function PortalPage({
     resultsByVote.set(vote.id, (data as VoteResults | null) ?? null);
   }
 
+  // Phase 5 portal reads: announcements and projects are member-
+  // readable rows; the budget/reserve summary and the board directory
+  // come from member-gated RPCs that return totals and names only —
+  // never another unit's rows, never a board member's email.
+  const { data: announcementsData } = await supabase
+    .from("announcements")
+    .select(
+      "id, association_id, title, body, published_at, created_by_user_id, created_at, updated_at",
+    )
+    .eq("association_id", associationId)
+    .order("published_at", { ascending: false })
+    .limit(10);
+  const announcements = (announcementsData ?? []) as unknown as Announcement[];
+
+  const { data: projectsData } = await supabase
+    .from("projects")
+    .select(
+      "id, association_id, title, status, scheduled_date, note, created_by_user_id, created_at, updated_at",
+    )
+    .eq("association_id", associationId)
+    .order("created_at", { ascending: false });
+  const projects = (projectsData ?? []) as unknown as Project[];
+
+  const { data: summaryData } = await supabase.rpc(
+    "get_owner_association_summary",
+    { p_association_id: associationId },
+  );
+  const summary = (summaryData as OwnerAssociationSummary | null) ?? null;
+
+  const { data: directoryData } = await supabase.rpc("get_board_directory", {
+    p_association_id: associationId,
+  });
+  const directory = (directoryData as BoardDirectoryEntry[] | null) ?? [];
+
   const castBound = castBallot.bind(null, associationId);
 
   return (
@@ -206,6 +244,30 @@ export default async function PortalPage({
               you.
             </p>
           </div>
+
+          {announcements.length > 0 ? (
+            <div className="card">
+              <h2>Announcements from your board</h2>
+              {announcements.map((a) => (
+                <div key={a.id} style={{ marginBottom: "1rem" }}>
+                  <h3 style={{ marginBottom: "0.25rem" }}>
+                    {a.title}{" "}
+                    <span
+                      className="small muted"
+                      style={{ fontWeight: 400 }}
+                    >
+                      {new Date(a.published_at).toLocaleDateString("en-US")}
+                    </span>
+                  </h3>
+                  {a.body ? (
+                    <p style={{ marginTop: 0, whiteSpace: "pre-wrap" }}>
+                      {a.body}
+                    </p>
+                  ) : null}
+                </div>
+              ))}
+            </div>
+          ) : null}
 
           <div className="card">
             <h2>Your payment history</h2>
@@ -270,6 +332,110 @@ export default async function PortalPage({
             )}
           </div>
 
+          {summary ? (
+            <div className="card">
+              <h2>Budget &amp; reserve health</h2>
+              <p className="muted small">
+                Where the dues go, in the open — straight from the
+                association&rsquo;s books, the same numbers the board
+                sees.
+              </p>
+              <table>
+                <tbody>
+                  <tr>
+                    <td>Operating fund</td>
+                    <td>
+                      {formatMoney(
+                        Number(summary.funds.operating_balance),
+                      )}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>Reserve fund</td>
+                    <td>
+                      {formatMoney(Number(summary.funds.reserve_balance))}
+                    </td>
+                  </tr>
+                  {summary.reserve ? (
+                    <tr>
+                      <td>
+                        Reserves vs. the reserve study (
+                        {summary.reserve.study_type})
+                      </td>
+                      <td>
+                        {summary.reserve.percent_funded !== null
+                          ? `${Number(summary.reserve.percent_funded).toFixed(2)}% funded`
+                          : "—"}
+                        <span className="muted small">
+                          {" "}
+                          — {formatMoney(
+                            Number(summary.reserve.reserve_balance),
+                          )}{" "}
+                          of{" "}
+                          {formatMoney(
+                            Number(summary.reserve.required_total),
+                          )}{" "}
+                          the study calls for
+                          {summary.reserve.shortfall &&
+                          Number(summary.reserve.shortfall) > 0
+                            ? ` (${formatMoney(Number(summary.reserve.shortfall))} to go)`
+                            : ""}
+                        </span>
+                      </td>
+                    </tr>
+                  ) : null}
+                </tbody>
+              </table>
+              {summary.budget.schedules.length > 0 ? (
+                <>
+                  <h3>Annual budget (dues)</h3>
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Schedule</th>
+                        <th>Per unit</th>
+                        <th>Per year</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {summary.budget.schedules.map((s, i) => (
+                        <tr key={i}>
+                          <td>
+                            {s.name}
+                            {s.special_assessment
+                              ? " (special assessment)"
+                              : ""}
+                          </td>
+                          <td>
+                            {formatMoney(Number(s.amount_per_unit))} /{" "}
+                            {s.cadence === "monthly" ? "month" : "quarter"}
+                          </td>
+                          <td>
+                            {formatMoney(Number(s.annual_per_unit))} per
+                            unit
+                          </td>
+                        </tr>
+                      ))}
+                      <tr>
+                        <td>
+                          <strong>All units, per year</strong>
+                        </td>
+                        <td></td>
+                        <td>
+                          <strong>
+                            {formatMoney(
+                              Number(summary.budget.annual_dues_total),
+                            )}
+                          </strong>
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </>
+              ) : null}
+            </div>
+          ) : null}
+
           <div className="card">
             <h2>Association documents</h2>
             <p className="muted small">
@@ -313,6 +479,82 @@ export default async function PortalPage({
               </table>
             )}
           </div>
+
+          <div className="card">
+            <h2>Projects &amp; repairs</h2>
+            {projects.length === 0 ? (
+              <p className="muted">No projects on the board right now.</p>
+            ) : (
+              <table>
+                <thead>
+                  <tr>
+                    <th>Project</th>
+                    <th>Status</th>
+                    <th>Date</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {projects.map((p) => (
+                    <tr key={p.id}>
+                      <td>
+                        {p.title}
+                        {p.note ? (
+                          <div className="small muted">{p.note}</div>
+                        ) : null}
+                      </td>
+                      <td>
+                        <span
+                          className={
+                            "badge " +
+                            (p.status === "completed"
+                              ? "ok"
+                              : p.status === "in_progress"
+                                ? "warn"
+                                : p.status === "on_hold"
+                                  ? "error"
+                                  : "")
+                          }
+                        >
+                          {p.status.replace("_", " ")}
+                        </span>
+                      </td>
+                      <td className="small">
+                        {p.scheduled_date
+                          ? new Date(
+                              `${p.scheduled_date}T00:00:00`,
+                            ).toLocaleDateString("en-US")
+                          : "—"}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+
+          {directory.length > 0 ? (
+            <div className="card">
+              <h2>Your board</h2>
+              <table>
+                <tbody>
+                  {directory.map((entry, i) => (
+                    <tr key={i}>
+                      <td>{entry.name ?? "—"}</td>
+                      <td>
+                        {entry.role.replace("_", " ")}
+                        {entry.is_primary_contact ? (
+                          <span className="muted small">
+                            {" "}
+                            · main contact
+                          </span>
+                        ) : null}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : null}
 
           <div className="card">
             <h2>Polls &amp; Votes</h2>
