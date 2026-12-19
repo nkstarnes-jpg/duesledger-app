@@ -27,12 +27,29 @@ export async function createConnectAccount(
   contactEmail: string | null,
 ): Promise<string> {
   const stripe = getStripe();
+  // No legacy `type` field: this platform runs Stripe Managed Risk
+  // (Stripe is the losses collector, per the Dec 19 Connect setup),
+  // and Stripe rejects v1 `type: "express"` account creation under
+  // that model ("You tried to create an Accounts v1 connected account
+  // using the legacy `type` field with your platform as the losses
+  // collector" — production crash, Dec 19, digest 3288252921).
+  // Controller properties are the v1 equivalent of the Accounts v2
+  // responsibilities shape Stripe's error prescribes: Stripe bears
+  // losses, Express dashboard, Stripe collects requirements (hosted
+  // onboarding). The fees collector is left to the platform's
+  // Managed Risk defaults — the pinned SDK's types predate
+  // fees.payer: "stripe" in v1, and the platform was configured
+  // Stripe-collects on Dec 19.
   const account = await stripe.accounts.create({
-    type: "express",
     country: "US",
     email: contactEmail ?? undefined,
     business_profile: {
       name: association.display_name || association.legal_name,
+    },
+    controller: {
+      losses: { payments: "stripe" },
+      stripe_dashboard: { type: "express" },
+      requirement_collection: "stripe",
     },
     capabilities: {
       card_payments: { requested: true },
