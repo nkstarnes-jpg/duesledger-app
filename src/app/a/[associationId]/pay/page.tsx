@@ -1,0 +1,446 @@
+import { createClient } from "@/lib/supabase/server";
+import { formatMoney, toNumber } from "@/lib/format";
+import { fixtureMode } from "@/lib/stripe/server";
+import { quotePayment } from "@/lib/stripe/fees";
+import type {
+  AutopayEnrollment,
+  Charge,
+  Owner,
+  Payment,
+  Unit,
+  UnitBalance,
+} from "@/lib/types";
+import { setAutopay, simulatePayment, startPayment } from "./actions";
+
+interface ChargeWithOwed extends Charge {
+  owed: number;
+}
+
+export default async function PayPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ associationId: string }>;
+  searchParams: Promise<{
+    error?: string;
+    notice?: string;
+    paid?: string;
+    canceled?: string;
+    fixture_payment?: string;
+  }>;
+}) {
+  const { associationId } = await params;
+  const sp = await searchParams;
+  const fixture = fixtureMode();
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  const { data: assocData } = await supabase
+    .from("associations")
+    .select("stripe_connect_account_id, stripe_onboarding_status, cards_enabled")
+    .eq("id", associationId)
+    .maybeSingle();
+  const cardsEnabled = assocData?.cards_enabled === true;
+  const onlineReady =
+    fixture || assocData?.stripe_onboarding_status === "active";
+
+  const { data: myOwnersData } = await supabase
+    .from("owners")
+    .select(
+      "id, association_id, unit_id, display_name, email, phone, mailing_address, ownership_start, ownership_end",
+    )
+    .eq("association_id", associationId)
+    .eq("portal_user_id", user?.id ?? "")
+    .is("ownership_end", null);
+  const myOwners = (myOwnersData ?? []) as unknown as Owner[];
+
+  const startBound = startPayment.bind(null, associationId);
+  const simulateBound = simulatePayment.bind(null, associationId);
+  const autopayBound = setAutopay.bind(null, associationId);
+
+  return (
+    <>
+      <h1>Pay dues</h1>
+      <p className="muted">
+        Your balance, straight from the association&rsquo;s ledger. Bank
+        transfer (ACH) is the cheapest way to pay; the exact Stripe fee
+        is always shown before you pay and is charged at cost — never
+        marked up.
+      </p>
+      {sp.error ? <div className="notice error">{sp.error}</div> : null}
+      {sp.notice ? <div className="notice info">{sp.notice}</div> : null}
+      {sp.paid ? (
+        <div className="notice info">
+          Thank you — your payment is on its way. Bank transfers take a
+          few days to settle; your balance updates when the bank confirms.
+        </div>
+      ) : null}
+      {sp.canceled ? (
+        <div className="notice warn">
+          Payment canceled — nothing was charged.
+        </div>
+      ) : null}
+      {!onlineReady ? (
+        <div className="notice warn">
+          Online payment is not fully set up for this association yet.
+          You can still pay by check — ask your board where to send it.
+        </div>
+      ) : null}
+
+      {myOwners.length === 0 ? (
+        <div className="card">
+          <h2>No unit is linked to your login yet</h2>
+          <p className="muted">
+            Your board links your owner record to your login. Once they
+            do, your balance and pay buttons appear here. (Board members:
+            owner balances and payments live under Roster and Payments.)
+          </p>
+        </div>
+      ) : null}
+
+      {await Promise.all(
+        myOwners.map(async (owner) => {
+          const { data: unitData } = await supabase
+            .from("units")
+            .select("id, association_id, unit_label, building, dues_amount_override, created_at")
+            .eq("id", owner.unit_id)
+            .maybeSingle();
+          const unit = unitData as unknown as Unit | null;
+
+          const { data: balanceData } = await supabase
+            .from("unit_balances")
+            .select("association_id, unit_id, unit_label, balance")
+            .eq("unit_id", owner.unit_id)
+            .maybeSingle();
+          const balance = toNumber(
+            (balanceData as unknown as UnitBalance | null)?.balance,
+          );
+
+          const { data: chargesData } = await supabase
+            .from("charges")
+            .select(
+              "id, association_id, unit_id, schedule_id, period, due_date, amount, operating_portion, reserve_portion, status, created_at",
+            )
+            .eq("unit_id", owner.unit_id)
+            .in("status", ["open", "partially_paid"])
+            .order("due_date", { ascending: true });
+          const openChargesRaw = (chargesData ?? []) as unknown as Charge[];
+
+          const { data: allocationsData } = await supabase
+            .from("payment_allocations")
+            .select("charge_id, amount, payments!inner(status)")
+            .eq("unit_id", owner.unit_id);
+          const paidByCharge = new Map<string, number>();
+          for (const a of (allocationsData ?? []) as unknown as {
+            charge_id: string;
+            amount: number | string;
+            payments: { status: string };
+          }[]) {
+            if (a.payments.status === "succeeded") {
+              paidByCharge.set(
+                a.charge_id,
+                (paidByCharge.get(a.charge_id) ?? 0) + toNumber(a.amount),
+              );
+            }
+          }
+          const openCharges: ChargeWithOwed[] = openChargesRaw.map((c) => ({
+            ...c,
+            owed: Math.max(
+              0,
+              toNumber(c.amount) - (paidByCharge.get(c.id) ?? 0),
+            ),
+          }));
+
+          const { data: enrollmentData } = await supabase
+            .from("autopay_enrollments")
+            .select(
+              "id, association_id, unit_id, owner_id, method, status, stripe_customer_id, stripe_payment_method_id, created_at",
+            )
+            .eq("unit_id", owner.unit_id)
+            .in("status", ["active", "paused"])
+            .order("created_at", { ascending: false })
+            .limit(1)
+            .maybeSingle();
+          const enrollment =
+            (enrollmentData as unknown as AutopayEnrollment | null) ?? null;
+
+          const { data: myPaymentsData } = await supabase
+            .from("payments")
+            .select(
+              "id, association_id, unit_id, owner_id, charge_id, method, status, amount, processing_fee, fee_disclosed_at, stripe_payment_intent_id, stripe_connect_account_id, failure_code, failure_reason, received_at, created_at",
+            )
+            .eq("unit_id", owner.unit_id)
+            .order("created_at", { ascending: false })
+            .limit(10);
+          const myPayments = (myPaymentsData ?? []) as unknown as Payment[];
+          const fixtureTestable = fixture
+            ? myPayments.filter((p) =>
+                ["pending", "processing", "succeeded"].includes(p.status),
+              )
+            : [];
+
+          const balanceQuoteAch =
+            balance > 0 ? quotePayment(Math.round(balance * 100), "ach") : null;
+          const balanceQuoteCard =
+            balance > 0 ? quotePayment(Math.round(balance * 100), "card") : null;
+
+          return (
+            <div className="card" key={owner.id}>
+              <h2>
+                {unit?.unit_label ?? "Your unit"} — balance{" "}
+                {formatMoney(balance)}
+              </h2>
+              {balance <= 0 ? (
+                <p className="muted">
+                  You are paid up — nothing is owed. Thank you.
+                </p>
+              ) : (
+                <>
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Period</th>
+                        <th>Due</th>
+                        <th>Charge</th>
+                        <th>Still owed</th>
+                        <th></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {openCharges.map((c) => {
+                        const q = quotePayment(
+                          Math.round(c.owed * 100),
+                          "ach",
+                        );
+                        return (
+                          <tr key={c.id}>
+                            <td>{c.period}</td>
+                            <td>{c.due_date}</td>
+                            <td>{formatMoney(c.amount)}</td>
+                            <td>{formatMoney(c.owed)}</td>
+                            <td>
+                              <form action={startBound}>
+                                <input type="hidden" name="unit_id" value={owner.unit_id} />
+                                <input type="hidden" name="charge_id" value={c.id} />
+                                <input type="hidden" name="method" value="ach" />
+                                <button
+                                  className="btn secondary"
+                                  type="submit"
+                                  disabled={!onlineReady}
+                                >
+                                  Pay {formatMoney(q.totalCents / 100)} by bank
+                                </button>
+                              </form>
+                              <div className="small muted">
+                                {formatMoney(c.owed)} dues +{" "}
+                                {formatMoney(q.feeCents / 100)} Stripe fee
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+
+                  <h3>Pay the full balance</h3>
+                  <form action={startBound}>
+                    <input type="hidden" name="unit_id" value={owner.unit_id} />
+                    <label>
+                      <input type="radio" name="method" value="ach" defaultChecked />{" "}
+                      Bank transfer (ACH)
+                      {balanceQuoteAch
+                        ? ` — ${formatMoney(balanceQuoteAch.totalCents / 100)} total (${formatMoney(balance)} dues + ${formatMoney(balanceQuoteAch.feeCents / 100)} Stripe fee, at cost)`
+                        : ""}
+                    </label>
+                    <label>
+                      <input
+                        type="radio"
+                        name="method"
+                        value="card"
+                        disabled={!cardsEnabled}
+                      />{" "}
+                      Card
+                      {balanceQuoteCard
+                        ? ` — ${formatMoney(balanceQuoteCard.totalCents / 100)} total (${formatMoney(balance)} dues + ${formatMoney(balanceQuoteCard.feeCents / 100)} Stripe fee, at cost)`
+                        : ""}
+                      {!cardsEnabled
+                        ? " — not enabled by your board (bank transfer is cheaper anyway)"
+                        : ""}
+                    </label>
+                    <div className="btn-row">
+                      <button className="btn" type="submit" disabled={!onlineReady}>
+                        Pay {formatMoney(balance)} in dues
+                      </button>
+                    </div>
+                    <p className="small muted">
+                      The fee shown is Stripe&rsquo;s exact charge, added to your
+                      dues — DuesLedger does not mark it up. By paying you
+                      agree to that fee; it is recorded on your payment
+                      record.
+                    </p>
+                  </form>
+                </>
+              )}
+
+              <h3>Autopay</h3>
+              {enrollment ? (
+                <>
+                  <p className="muted">
+                    Autopay is{" "}
+                    <strong>
+                      {enrollment.status === "active" ? "ON" : "paused"}
+                    </strong>{" "}
+                    ({enrollment.method === "ach" ? "bank transfer" : "card"}).
+                    Each run charges what this unit owes plus Stripe&rsquo;s
+                    at-cost fee.
+                  </p>
+                  <div className="btn-row">
+                    {enrollment.status === "active" ? (
+                      <form action={autopayBound}>
+                        <input type="hidden" name="unit_id" value={owner.unit_id} />
+                        <input type="hidden" name="action" value="pause" />
+                        <button className="btn secondary" type="submit">
+                          Pause autopay
+                        </button>
+                      </form>
+                    ) : (
+                      <form action={autopayBound}>
+                        <input type="hidden" name="unit_id" value={owner.unit_id} />
+                        <input type="hidden" name="action" value="resume" />
+                        <button className="btn secondary" type="submit">
+                          Resume autopay
+                        </button>
+                      </form>
+                    )}
+                    <form action={autopayBound}>
+                      <input type="hidden" name="unit_id" value={owner.unit_id} />
+                      <input type="hidden" name="action" value="cancel" />
+                      <button className="btn danger" type="submit">
+                        Cancel autopay
+                      </button>
+                    </form>
+                  </div>
+                </>
+              ) : (
+                <form action={autopayBound}>
+                  <input type="hidden" name="unit_id" value={owner.unit_id} />
+                  <input type="hidden" name="action" value="enroll" />
+                  <label>
+                    Method
+                    <select name="method" defaultValue="ach">
+                      <option value="ach">Bank transfer (ACH) — cheapest</option>
+                      <option value="card" disabled={!cardsEnabled}>
+                        Card{!cardsEnabled ? " (not enabled by your board)" : ""}
+                      </option>
+                    </select>
+                  </label>
+                  <div className="btn-row">
+                    <button className="btn secondary" type="submit">
+                      Turn on autopay
+                    </button>
+                  </div>
+                  <p className="small muted">
+                    Autopay charges the unit&rsquo;s balance each cycle plus
+                    Stripe&rsquo;s at-cost processing fee — the same fee shown
+                    on this page, never marked up. Pause or cancel any
+                    time.
+                  </p>
+                </form>
+              )}
+
+              {myPayments.length > 0 ? (
+                <>
+                  <h3>Your recent payments</h3>
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>When</th>
+                        <th>Method</th>
+                        <th>Status</th>
+                        <th>Total</th>
+                        <th>Fee</th>
+                        <th>Note</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {myPayments.map((p) => (
+                        <tr key={p.id}>
+                          <td className="small">
+                            {new Date(p.created_at).toLocaleDateString("en-US")}
+                          </td>
+                          <td>{p.method === "ach" ? "Bank (ACH)" : p.method}</td>
+                          <td>
+                            <span
+                              className={
+                                "badge " +
+                                (p.status === "succeeded"
+                                  ? "ok"
+                                  : p.status === "failed" ||
+                                      p.status === "returned"
+                                    ? "error"
+                                    : "warn")
+                              }
+                            >
+                              {p.status}
+                            </span>
+                          </td>
+                          <td>{formatMoney(p.amount)}</td>
+                          <td>{formatMoney(p.processing_fee)}</td>
+                          <td className="small muted">{p.failure_reason ?? ""}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </>
+              ) : null}
+
+              {fixtureTestable.length > 0 ? (
+                <div className="notice warn">
+                  <strong>Fixture test panel</strong> (this install has no
+                  Stripe keys, so these buttons stand in for Stripe&rsquo;s
+                  webhooks — they drive the exact same state machine):
+                  {fixtureTestable.map((p) => (
+                    <div key={p.id} className="btn-row" style={{ marginTop: "0.5rem" }}>
+                      <span className="small">
+                        {formatMoney(p.amount)} · {p.status}:
+                      </span>
+                      {p.status !== "succeeded" ? (
+                        <>
+                          <form action={simulateBound}>
+                            <input type="hidden" name="payment_id" value={p.id} />
+                            <input type="hidden" name="outcome" value="succeeded" />
+                            <button className="btn secondary" type="submit">
+                              Succeed
+                            </button>
+                          </form>
+                          <form action={simulateBound}>
+                            <input type="hidden" name="payment_id" value={p.id} />
+                            <input type="hidden" name="outcome" value="failed" />
+                            <button className="btn secondary" type="submit">
+                              Fail
+                            </button>
+                          </form>
+                        </>
+                      ) : (
+                        <form action={simulateBound}>
+                          <input type="hidden" name="payment_id" value={p.id} />
+                          <input type="hidden" name="outcome" value="returned" />
+                          <button className="btn secondary" type="submit">
+                            Simulate bank return (ACH)
+                          </button>
+                        </form>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+          );
+        }),
+      )}
+    </>
+  );
+}
