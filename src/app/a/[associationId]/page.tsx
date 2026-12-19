@@ -98,6 +98,18 @@ export default async function DashboardPage({
     founding_board: boolean;
   } | null;
 
+  // Money on its way in: payments the bank has not settled yet. The
+  // fund balances above only count settled money, so without this
+  // line a treasurer can think a payment never happened.
+  const { data: pendingPaymentsData } = await supabase
+    .from("payments")
+    .select("amount")
+    .eq("association_id", associationId)
+    .in("status", ["pending", "processing"]);
+  const pendingInTotal = (
+    (pendingPaymentsData ?? []) as unknown as { amount: number }[]
+  ).reduce((sum, p) => sum + toNumber(p.amount), 0);
+
   if (!operating && fundRows.length === 0) {
     // Association exists (layout checked membership) but funds are missing —
     // should not happen because create_association makes them atomically.
@@ -218,6 +230,13 @@ export default async function DashboardPage({
         </div>
       </div>
 
+      {pendingInTotal > 0 ? (
+        <p className="muted small">
+          {formatMoney(pendingInTotal)} is on its way in (bank payments
+          settling).
+        </p>
+      ) : null}
+
       <div className="card">
         <h2>DuesLedger billing</h2>
         <p className="muted">
@@ -260,23 +279,6 @@ export default async function DashboardPage({
         </div>
       </div>
 
-      <div className="card">
-        <h2>Where things stand</h2>
-        <p className="muted">
-          Accounts, roster, and the two-fund ledger are live (Phase 1),
-          and so is dues collection (Phase 2): charges post themselves
-          each period, the association&rsquo;s own Stripe account
-          connects on the Payments page, and owners pay from their Pay
-          dues page. Phase 3
-          adds the reserve tracker (percent-funded against the study),
-          bank reconciliation, and the one-click treasurer packet on the
-          Packet page. Phase 4 adds owner ballots (Polls &amp; Votes) and
-          expense tracking; Phase 5 adds the Florida compliance calendar,
-          resale packets, the full export, projects, and announcements —
-          and this dashboard&rsquo;s Billing page is where the flat $39
-          subscription lives.
-        </p>
-      </div>
     </>
   );
 }
