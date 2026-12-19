@@ -49,7 +49,15 @@ export async function updateSession(request: NextRequest) {
     request.nextUrl.pathname === "/sitemap.xml" ||
     request.nextUrl.pathname === "/robots.txt";
 
-  if (!user && !isAuthPage && !isPublicPage) {
+  // The Stripe webhook is called by Stripe's servers, which never carry a
+  // session. It authenticates by Stripe signature instead — without this
+  // exemption every live payment event would bounce to /login and no
+  // payment would ever be confirmed. (Found live Dec 19, 2026: the route
+  // answered 307 → /login to an unsigned probe.)
+  const isStripeWebhook =
+    request.nextUrl.pathname === "/api/stripe/webhook";
+
+  if (!user && !isAuthPage && !isPublicPage && !isStripeWebhook) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     return NextResponse.redirect(url);
