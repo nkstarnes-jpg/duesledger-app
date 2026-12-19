@@ -284,9 +284,9 @@ export default async function CompliancePage({
         <div className="card">
           <h2>Reminder log</h2>
           <p className="muted small">
-            The 90 / 30 / 7-day nags queue here — one per deadline per
-            threshold, never twice. The nightly job emails board
-            members from this queue.
+            Reminders line up here — 90, 30, and 7 days before each
+            deadline, one per deadline per threshold, never twice. The
+            nightly job emails board members from this queue.
           </p>
           {sends.length === 0 ? (
             <p className="muted">No reminders generated yet.</p>
