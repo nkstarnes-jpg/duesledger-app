@@ -66,7 +66,7 @@ export default async function ExpensesPage({
   const { data: expensesData } = await supabase
     .from("expenses")
     .select(
-      "id, association_id, fund_id, amount, category, vendor, expense_date, notes, receipt_document_id, ledger_entry_id, reversal_entry_id, recorded_by_user_id, created_at",
+      "id, association_id, fund_id, amount, category, vendor, expense_date, notes, receipt_document_id, ledger_entry_id, reversal_entry_id, created_by_user_id, created_at",
     )
     .eq("association_id", associationId)
     .order("expense_date", { ascending: false })
