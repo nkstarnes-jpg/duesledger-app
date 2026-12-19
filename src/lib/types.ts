@@ -46,6 +46,26 @@ export interface Membership {
   is_primary_contact: boolean;
 }
 
+export interface BoardInvite {
+  id: string;
+  association_id: string;
+  email: string;
+  role: MembershipRole;
+  invited_by_user_id: string | null;
+  created_at: string;
+  accepted_at: string | null;
+  accepted_by_user_id: string | null;
+}
+
+/** One row of the my_pending_board_invites RPC (the claim surface). */
+export interface PendingBoardInvite {
+  invite_id: string;
+  association_id: string;
+  association_name: string;
+  role: MembershipRole;
+  created_at: string;
+}
+
 export interface FundBalance {
   association_id: string;
   fund_id: string;
