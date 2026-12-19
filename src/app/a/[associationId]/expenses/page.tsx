@@ -116,7 +116,7 @@ export default async function ExpensesPage({
               </option>
               {funds.map((f) => (
                 <option key={f.id} value={f.id}>
-                  {f.name} ({f.fund_type}) — balance{" "}
+                  {f.name} — balance{" "}
                   {formatMoney(balanceByFund.get(f.id) ?? 0)}
                 </option>
               ))}
