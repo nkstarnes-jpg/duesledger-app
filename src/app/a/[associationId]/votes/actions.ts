@@ -83,7 +83,7 @@ export async function setVoteStatus(
   if (error) back(associationId, error.message);
 
   revalidatePath(`/a/${associationId}/votes`);
-  revalidatePath(`/a/${associationId}/portal`);
+  revalidatePath(`/a/${associationId}/pay`);
 }
 
 export async function deleteVote(associationId: string, formData: FormData) {
