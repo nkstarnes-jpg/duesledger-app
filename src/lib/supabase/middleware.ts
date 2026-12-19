@@ -38,7 +38,15 @@ export async function updateSession(request: NextRequest) {
     request.nextUrl.pathname.startsWith("/signup") ||
     request.nextUrl.pathname.startsWith("/auth/");
 
-  if (!user && !isAuthPage) {
+  // Public marketing/legal pages: the front page at /, plus /privacy and
+  // /terms, must be readable without an account (the one-website rule —
+  // duesledger.com is the app itself).
+  const isPublicPage =
+    request.nextUrl.pathname === "/" ||
+    request.nextUrl.pathname === "/privacy" ||
+    request.nextUrl.pathname === "/terms";
+
+  if (!user && !isAuthPage && !isPublicPage) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     return NextResponse.redirect(url);
