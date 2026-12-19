@@ -214,7 +214,8 @@ function LandingPage() {
               Bank-payment processing is passed through at the
               processor&rsquo;s actual cost and shown to the owner before they
               pay. We don&rsquo;t mark it up. A $250 dues payment costs the
-              owner $2.02 — disclosed before they pay, never a surprise.
+              owner $2.02 by bank transfer (ACH — 0.8%, capped at $5) —
+              disclosed before they pay, never a surprise.
             </p>
           </div>
           <div className="lp-tile">
@@ -323,8 +324,9 @@ function LandingPage() {
           <div className="lp-tile">
             <h3>Six months at $39/month</h3>
             <p>
-              Cancel anytime. If you leave, you export everything — your
-              records were never hostage.
+              And it stays $39 after the pilot — the founding price is
+              locked for founding boards. Cancel anytime. If you leave, you
+              export everything — your records were never hostage.
             </p>
           </div>
           <div className="lp-tile">
