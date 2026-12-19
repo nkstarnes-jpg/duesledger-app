@@ -79,18 +79,31 @@ export async function startOnboarding(associationId: string) {
 
   const service = createServiceClient();
   let accountId = association.stripe_connect_account_id;
-  if (!accountId) {
-    const supabase = await createClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    accountId = await createConnectAccount(
-      service,
-      association,
-      user?.email ?? null,
+  // Stripe rejections land back on this page as a readable error,
+  // never a naked 500 (the Dec 19 managed-risk rejection crashed the
+  // page with only a digest). redirect() stays outside the try —
+  // Next's redirect works by throwing.
+  let url: string;
+  try {
+    if (!accountId) {
+      const supabase = await createClient();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      accountId = await createConnectAccount(
+        service,
+        association,
+        user?.email ?? null,
+      );
+    }
+    url = await createOnboardingLink(accountId, await baseUrl(), associationId);
+  } catch (e) {
+    back(
+      associationId,
+      "error",
+      `Stripe could not start onboarding: ${e instanceof Error ? e.message : String(e)}`,
     );
   }
-  const url = await createOnboardingLink(accountId, await baseUrl(), associationId);
   redirect(url);
 }
 
