@@ -9,8 +9,10 @@ function back(
   kind: "error" | "notice",
   message: string,
 ): never {
+  // Ballots are cast from the Pay dues page now (the old My portal
+  // page redirects there), so results land back on the pay page.
   redirect(
-    `/a/${associationId}/portal?${kind}=` + encodeURIComponent(message),
+    `/a/${associationId}/pay?${kind}=` + encodeURIComponent(message),
   );
 }
 
@@ -34,6 +36,6 @@ export async function castBallot(associationId: string, formData: FormData) {
   });
   if (error) back(associationId, "error", error.message);
 
-  revalidatePath(`/a/${associationId}/portal`);
+  revalidatePath(`/a/${associationId}/pay`);
   back(associationId, "notice", "Your vote is recorded. Thank you.");
 }
