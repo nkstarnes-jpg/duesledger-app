@@ -48,6 +48,10 @@ export default function SignupPage() {
     <div className="auth-wrap">
       <div className="card">
         <h2>Sign up</h2>
+        <p className="muted">
+          Founding pilot: free setup and spreadsheet import — we move your
+          owner list and opening balances in for you.
+        </p>
         {error ? <div className="notice error">{error}</div> : null}
         {notice ? <div className="notice info">{notice}</div> : null}
         <form onSubmit={onSubmit}>
@@ -84,6 +88,11 @@ export default function SignupPage() {
               {busy ? "Creating account…" : "Create account"}
             </button>
           </div>
+          <p className="small muted">
+            By creating an account, you agree to our{" "}
+            <Link href="/terms">Terms</Link> and{" "}
+            <Link href="/privacy">Privacy Policy</Link>.
+          </p>
         </form>
         <p className="small muted">
           Already have an account? <Link href="/login">Log in</Link>
