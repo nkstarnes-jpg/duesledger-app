@@ -470,6 +470,10 @@ export default async function DemoPage() {
                 <strong>Not legal advice</strong> — DuesLedger tracks
                 dates and reminds the board.
               </p>
+              <p className="small muted">
+                SIRS is the Structural Integrity Reserve Study — the
+                state-required study of the building&rsquo;s big parts.
+              </p>
             </div>
 
             <div className="card">
@@ -517,9 +521,9 @@ export default async function DemoPage() {
                 <p className="small muted">
                   {poll.ballotsCast}{" "}
                   {poll.ballotsCast === 1 ? "unit has" : "units have"}{" "}
-                  voted. One vote per unit, and the database refuses a
-                  second ballot. For board polls and general owner
-                  votes; not for statutory secret-ballot board elections.
+                  voted. Each unit can vote only once. For board polls
+                  and general owner votes; not for statutory
+                  secret-ballot board elections.
                 </p>
                 <table>
                   <tbody>
@@ -538,6 +542,9 @@ export default async function DemoPage() {
                                 className="lp-meter-fill"
                                 style={{
                                   width: `${(count / max) * 100}%`,
+                                  ...(option === "No"
+                                    ? { background: "var(--muted)" }
+                                    : {}),
                                 }}
                               />
                             </div>
