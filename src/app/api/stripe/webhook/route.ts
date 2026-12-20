@@ -277,6 +277,91 @@ async function dispatch(
 
     case "checkout.session.completed": {
       const session = event.data.object as Stripe.Checkout.Session;
+
+      // Autopay enrollment: a Checkout session in SETUP mode. The
+      // owner saved a payment method for future dues; read the
+      // finished SetupIntent and write (or refresh) the enrollment
+      // row. The context rode in the session metadata at creation.
+      // checkout.session.completed is one of the events the Connect
+      // webhook destination already subscribes to — no new event
+      // subscription is needed for this flow.
+      if (session.mode === "setup" && session.metadata?.autopay_setup) {
+        const setupIntentId =
+          typeof session.setup_intent === "string"
+            ? session.setup_intent
+            : session.setup_intent?.id;
+        if (!setupIntentId || !connectAccountId) {
+          await markEvent(db, event.id, "ignored", "Setup session without a SetupIntent.");
+          return;
+        }
+        const stripe = getStripe();
+        const intent = await stripe.setupIntents.retrieve(
+          setupIntentId,
+          {},
+          { stripeAccount: connectAccountId },
+        );
+        const paymentMethodId =
+          typeof intent.payment_method === "string"
+            ? intent.payment_method
+            : intent.payment_method?.id;
+        const customerId =
+          typeof session.customer === "string"
+            ? session.customer
+            : session.customer?.id;
+        const md = session.metadata;
+        if (
+          intent.status !== "succeeded" ||
+          !paymentMethodId ||
+          !customerId ||
+          !md.association_id ||
+          !md.unit_id ||
+          !md.owner_id
+        ) {
+          await markEvent(db, event.id, "ignored", "Setup did not complete cleanly.");
+          return;
+        }
+        const method = md.method === "card" ? "card" : "ach";
+        // Refresh-in-place if this unit already has a live
+        // enrollment (the owner replaced their bank account);
+        // otherwise insert. The partial unique index
+        // (one active enrollment per unit) is the backstop.
+        const { data: prior } = await db
+          .from("autopay_enrollments")
+          .select("id")
+          .eq("unit_id", md.unit_id)
+          .in("status", ["active", "paused"])
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        if (prior) {
+          await db
+            .from("autopay_enrollments")
+            .update({
+              stripe_customer_id: customerId,
+              stripe_payment_method_id: paymentMethodId,
+              method,
+              status: "active",
+              consent_at: new Date().toISOString(),
+            })
+            .eq("id", prior.id);
+        } else {
+          const { error: enrollError } = await db
+            .from("autopay_enrollments")
+            .insert({
+              association_id: md.association_id,
+              unit_id: md.unit_id,
+              owner_id: md.owner_id,
+              stripe_customer_id: customerId,
+              stripe_payment_method_id: paymentMethodId,
+              method,
+              status: "active",
+            });
+          if (enrollError) throw new Error(enrollError.message);
+        }
+        await markEvent(db, event.id, "processed");
+        return;
+      }
+
       const paymentId = session.metadata?.payment_id;
       if (paymentId && typeof session.payment_intent === "string") {
         // Link the Checkout session to its PaymentIntent so later
