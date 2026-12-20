@@ -135,3 +135,20 @@ is invisible to signed-in users. First proven 2026-12-19: 74/74
 re-run green the same night (Phase 1 86, Phase 2 85, Phase 3 84,
 Phase 4 89, Phase 5 73, Stage 2 46, step-ahead 40, fees 13,
 static 23 — 613 checks total).
+
+`run-invites.mjs` (`npm run test:invites`) proves the Dec 20, 2026
+Invite owners feature (migration 28): the bulk invite queues exactly
+the qualifying owners (current, emailed, not paper-only, not signed
+in, not already invited) and stamps invited_at on exactly them; the
+returned counts sort every current owner into one bucket; a second
+bulk run queues zero (the stamp is the never-twice gate); the queued
+email names the association, the sign-in URL, the owner's own email
+address in the instructions, their unit, and the check-payer line;
+the per-owner resend queues exactly one more and refuses — in plain
+words — the claimed, the paper-only, the email-less, and the former
+owner; both doors are board-only; another association is never
+touched. First proven 2026-12-20: 50/50 (28 migration records + seed
++ 21 checks), with all prior suites re-run green the same day
+(Phase 1 87, Phase 2 86, Phase 3 85, Phase 4 90, Phase 5 74,
+Stage 2 47, step-ahead 41, Questions 75, fees 13, year-end 9,
+static 39 — 696 checks total).
