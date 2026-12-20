@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import PublicFooter from "@/components/PublicFooter";
 import Checklist, { type RecordItem } from "./Checklist";
@@ -8,6 +9,27 @@ import Checklist, { type RecordItem } from "./Checklist";
 // minute checklist. The wording below paraphrases the statute for
 // readability; the statute itself controls. This page is general
 // information, not legal advice.
+
+export const metadata: Metadata = {
+  title: {
+    absolute:
+      "Florida Condo Records — The § 718.111(12)(g) Checklist — DuesLedger",
+  },
+  description:
+    "The 18 official records Florida condo associations with 25 or more units must post for owners under § 718.111(12)(g) — a free two-minute self-audit.",
+  alternates: { canonical: "https://duesledger.com/florida-records" },
+  openGraph: {
+    title: "Florida Condo Records — The § 718.111(12)(g) Checklist",
+    description:
+      "The 18 official records Florida condo associations with 25 or more units must post for owners under § 718.111(12)(g) — a free two-minute self-audit.",
+    url: "https://duesledger.com/florida-records",
+  },
+  twitter: {
+    title: "Florida Condo Records — The § 718.111(12)(g) Checklist",
+    description:
+      "The 18 official records Florida condo associations with 25 or more units must post for owners under § 718.111(12)(g) — a free two-minute self-audit.",
+  },
+};
 
 const ITEMS: RecordItem[] = [
   {
@@ -90,9 +112,53 @@ const ITEMS: RecordItem[] = [
   },
 ];
 
+// The questions boards actually type into a search box, answered from
+// the statute text in COUNSEL_NOTES.md (§ 718.111(12)(g), read
+// Dec 19, 2026). The visible FAQ below and the FAQPage JSON-LD are
+// rendered from this one list, so they can never drift apart.
+const FAQS: { question: string; answer: string }[] = [
+  {
+    question:
+      "Which Florida condo associations have to post their records online?",
+    answer:
+      "Associations managing a condominium with 25 or more units — not counting timeshare units — must post the 18 records listed in § 718.111(12)(g) on a website or in an app owners can download. The 25-unit threshold took effect January 1, 2026; before that it was 150 units.",
+  },
+  {
+    question: "How quickly does a new record have to be posted?",
+    answer:
+      "Within 30 days after the association receives or creates the document, unless a shorter period applies. Meeting notices run on their own clocks — an owner-meeting notice and agenda at least 14 days ahead, and anything to be voted on at least 7 days ahead.",
+  },
+  {
+    question: "Do the records have to sit behind a password?",
+    answer:
+      "Yes. The records go in a protected section that only unit owners and association employees can open, and the association provides a username and password when an owner asks in writing. Records the law protects from owner access must not be posted at all, and protected information inside a required document must be redacted first.",
+  },
+  {
+    question: "What happens if our board doesn’t post the records?",
+    answer:
+      "The posting rule itself says a missed posting does not, on its own, undo a board action (§ 718.111(12)(g)4.). The records still belong to the owners by law — an owner can ask for them, and can ask in writing for access to the protected section. What the statute requires controls; this page is general information, not legal advice.",
+  },
+];
+
+const FAQ_JSON_LD = {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  mainEntity: FAQS.map((f) => ({
+    "@type": "Question",
+    name: f.question,
+    acceptedAnswer: { "@type": "Answer", text: f.answer },
+  })),
+};
+
 export default function FloridaRecordsPage() {
   return (
     <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(FAQ_JSON_LD),
+        }}
+      />
       <section className="lp-section">
         <p className="lp-eyebrow">Florida condo boards · Free self-audit</p>
         <h1 className="lp-h1">
@@ -100,15 +166,62 @@ export default function FloridaRecordsPage() {
         </h1>
         <p className="lp-lede">
           Since January 1, 2026, every Florida condo association with
-          25 or more units must keep these 18 records posted on a
-          website or app where owners can see them — each new one
-          within 30 days of receiving or creating it. Run the list: if
-          your owners can open it online today, check it.
+          25 or more units must keep these 18 records — the list in
+          § 718.111(12)(g), Florida Statutes — posted on a website or
+          app where owners can see them, each new one within 30 days
+          of receiving or creating it. Run the list: if your owners
+          can open it online today, check it.
         </p>
       </section>
 
       <section className="lp-section">
         <Checklist items={ITEMS} />
+      </section>
+
+      <section className="lp-section">
+        <h2 className="lp-h2">What else the rule requires</h2>
+        <div className="lp-grid lp-grid-2">
+          <div className="lp-tile">
+            <h3>A protected section, owners only</h3>
+            <p>
+              The records must sit in a section of the website or app
+              that only unit owners and association employees can
+              open. When an owner asks in writing, the association
+              provides a username and password
+              (§ 718.111(12)(g)1.).
+            </p>
+          </div>
+          <div className="lp-tile">
+            <h3>Some records stay off — on purpose</h3>
+            <p>
+              Records the law protects from owner access
+              (§ 718.111(12)(c)) must not be posted at all, and
+              protected information inside a document that does
+              belong on the list has to be redacted before it goes
+              up (§ 718.111(12)(g)3.).
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section className="lp-section">
+        <h2 className="lp-h2">What happens if you don&rsquo;t</h2>
+        <p className="lp-section-lede">
+          Less than you might fear, and more than nothing. The
+          statute says a failure to post does not, by itself, undo a
+          board action (§ 718.111(12)(g)4.). But the records are the
+          owners&rsquo; by law: an owner can ask for them, and can
+          ask in writing for a username and password to the protected
+          section. A board that stays posted stays out of that
+          argument entirely. The statute itself controls — this page
+          is general information, not legal advice.
+        </p>
+        <p className="small muted">
+          One scope note: this page is about Florida condominiums,
+          which live in chapter 718. Homeowners&rsquo; associations
+          follow chapter 720, which has its own, different records
+          rule — if you run an HOA, this checklist is not your list.
+        </p>
       </section>
 
       <section className="lp-section">
@@ -147,6 +260,16 @@ export default function FloridaRecordsPage() {
           protects from owner access must be withheld or redacted
           before posting.
         </p>
+      </section>
+
+      <section className="lp-section">
+        <h2 className="lp-h2">Questions boards ask</h2>
+        {FAQS.map((f) => (
+          <div key={f.question} style={{ marginBottom: "1.5rem" }}>
+            <h3>{f.question}</h3>
+            <p>{f.answer}</p>
+          </div>
+        ))}
       </section>
 
       <PublicFooter />
