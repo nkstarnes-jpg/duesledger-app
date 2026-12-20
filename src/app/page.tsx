@@ -1,8 +1,71 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import type { Association, PendingBoardInvite } from "@/lib/types";
 import { acceptInvite } from "@/app/invites/actions";
 import PublicFooter from "@/components/PublicFooter";
+
+export const metadata: Metadata = {
+  title: {
+    absolute:
+      "DuesLedger — Dues, Records & Deadlines for Self-Managed Condo and HOA Boards",
+  },
+  description:
+    "Dues collection, two-fund books, an owner-records portal, and a deadline calendar for self-managed Florida condo and HOA boards — $39/month flat.",
+  alternates: { canonical: "https://duesledger.com" },
+  openGraph: {
+    title:
+      "DuesLedger — Dues, Records & Deadlines for Self-Managed Condo and HOA Boards",
+    description:
+      "Dues collection, two-fund books, an owner-records portal, and a deadline calendar for self-managed Florida condo and HOA boards — $39/month flat.",
+    url: "https://duesledger.com",
+  },
+  twitter: {
+    title:
+      "DuesLedger — Dues, Records & Deadlines for Self-Managed Condo and HOA Boards",
+    description:
+      "Dues collection, two-fund books, an owner-records portal, and a deadline calendar for self-managed Florida condo and HOA boards — $39/month flat.",
+  },
+};
+
+// Structured data for the public landing page. Every claim here is a
+// feature the app actually ships today, at the price on this page.
+const LANDING_JSON_LD = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      "@id": "https://duesledger.com/#organization",
+      name: "DuesLedger",
+      url: "https://duesledger.com",
+      logo: "https://duesledger.com/icon-512.png",
+      email: "support@duesledger.com",
+      description:
+        "Dues, books, and deadlines for small self-managed condo and HOA boards.",
+    },
+    {
+      "@type": "SoftwareApplication",
+      name: "DuesLedger",
+      applicationCategory: "BusinessApplication",
+      operatingSystem: "Web",
+      url: "https://duesledger.com",
+      publisher: { "@id": "https://duesledger.com/#organization" },
+      offers: { "@type": "Offer", price: "39", priceCurrency: "USD" },
+      description:
+        "Dues collection, two-fund books, an owner-records portal, and a deadline calendar for self-managed Florida condo and HOA boards — $39/month flat.",
+      featureList: [
+        "Online dues collection by bank payment, with automatic reminders",
+        "Operating and reserve funds kept separate, with a percent-funded reserve view",
+        "Owner-records portal with posting-date tracking",
+        "Deadline calendar for the association's own dates",
+        "Owner autopay",
+        "Paper statements for owners without email",
+        "Year-end packet for your CPA",
+        "Full export of your records, any time",
+      ],
+    },
+  ],
+};
 
 export default async function HomePage({
   searchParams,
@@ -112,6 +175,12 @@ export default async function HomePage({
 function LandingPage() {
   return (
     <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(LANDING_JSON_LD),
+        }}
+      />
       {/* ============ HERO ============ */}
       <section className="lp-hero">
         <div className="lp-hero-photo">
@@ -499,8 +568,9 @@ function LandingPage() {
               DuesLedger computes your board&rsquo;s actual dates —
               budget adoption, the state annual report, the reserve
               study, the milestone inspection — and tracks the posting
-              date of every record on the state&rsquo;s 18-item list.
-              The law is in the tool, not in a blog post.
+              date of every record on the 18-item list in Florida
+              Statute § 718.111(12)(g). The law is in the tool, not in
+              a blog post.
             </p>
           </div>
           <div className="lp-tile">

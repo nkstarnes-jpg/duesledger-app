@@ -4,10 +4,11 @@ import type { MetadataRoute } from "next";
 // account. Served at /sitemap.xml by the app router.
 export default function sitemap(): MetadataRoute.Sitemap {
   const base = "https://duesledger.com";
+  const now = new Date();
   return [
-    { url: `${base}/`, changeFrequency: "monthly", priority: 1 },
-    { url: `${base}/demo`, changeFrequency: "monthly", priority: 0.8 },
-    { url: `${base}/florida-records`, changeFrequency: "monthly", priority: 0.8 },
+    { url: `${base}/`, lastModified: now, changeFrequency: "monthly", priority: 1 },
+    { url: `${base}/demo`, lastModified: now, changeFrequency: "monthly", priority: 0.8 },
+    { url: `${base}/florida-records`, lastModified: now, changeFrequency: "monthly", priority: 0.8 },
     { url: `${base}/privacy`, changeFrequency: "yearly", priority: 0.5 },
     { url: `${base}/terms`, changeFrequency: "yearly", priority: 0.5 },
     { url: `${base}/login`, changeFrequency: "yearly", priority: 0.3 },

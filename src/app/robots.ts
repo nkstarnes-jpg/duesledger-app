@@ -8,7 +8,7 @@ export default function robots(): MetadataRoute.Robots {
     rules: {
       userAgent: "*",
       allow: "/",
-      disallow: ["/a/", "/api/", "/auth/"],
+      disallow: ["/a/", "/api/", "/associations/", "/auth/"],
     },
     sitemap: "https://duesledger.com/sitemap.xml",
   };

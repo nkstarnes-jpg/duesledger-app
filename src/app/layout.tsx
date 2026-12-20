@@ -5,9 +5,36 @@ import SignOutButton from "@/components/SignOutButton";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "DuesLedger",
+  metadataBase: new URL("https://duesledger.com"),
+  title: {
+    default: "DuesLedger",
+    template: "%s — DuesLedger",
+  },
   description:
     "Dues, books, and deadlines for small self-managed condo and HOA boards.",
+  openGraph: {
+    type: "website",
+    siteName: "DuesLedger",
+    title: "DuesLedger",
+    description:
+      "Dues, books, and deadlines for small self-managed condo and HOA boards.",
+    url: "https://duesledger.com",
+    images: [
+      {
+        url: "/og-image.png",
+        width: 1200,
+        height: 630,
+        alt: "DuesLedger — $39/month dues, records, and Florida deadlines for self-managed boards",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "DuesLedger",
+    description:
+      "Dues, books, and deadlines for small self-managed condo and HOA boards.",
+    images: ["/og-image.png"],
+  },
   icons: {
     icon: [
       { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
