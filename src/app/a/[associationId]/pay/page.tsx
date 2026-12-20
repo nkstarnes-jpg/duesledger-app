@@ -11,8 +11,11 @@ import type {
   Unit,
   UnitBalance,
 } from "@/lib/types";
+import { Fragment } from "react";
 import { claimMyUnit, setAutopay, simulatePayment, startPayment } from "./actions";
+import { emailSendingReady } from "@/lib/email/provider";
 import AddToHomeScreen from "@/components/AddToHomeScreen";
+import QuestionsCard from "./QuestionsCard";
 import YourAssociation from "./YourAssociation";
 
 interface ChargeWithOwed extends Charge {
@@ -45,10 +48,16 @@ export default async function PayPage({
 
   const { data: assocData } = await supabase
     .from("associations")
-    .select("stripe_connect_account_id, stripe_onboarding_status, cards_enabled")
+    .select("stripe_connect_account_id, stripe_onboarding_status, cards_enabled, questions_enabled")
     .eq("id", associationId)
     .maybeSingle();
   const cardsEnabled = assocData?.cards_enabled === true;
+  // The Ask-the-board door opens only when BOTH the board's switch
+  // is on and email sending is ready — the door's helper text
+  // promises replies by email, and it does not open until that
+  // promise is true (migration 27 carries the same rule).
+  const askOpen =
+    assocData?.questions_enabled === true && emailSendingReady();
   const onlineReady =
     fixture || assocData?.stripe_onboarding_status === "active";
 
@@ -304,7 +313,8 @@ export default async function PayPage({
             balance > 0 ? quotePayment(Math.round(balance * 100), "card") : null;
 
           return (
-            <div className="card" key={owner.id}>
+            <Fragment key={owner.id}>
+            <div className="card">
               <h2>
                 {unit?.unit_label ?? "Your unit"} — balance{" "}
                 {formatMoney(balance)}
@@ -587,6 +597,13 @@ export default async function PayPage({
                 </div>
               ) : null}
             </div>
+            <QuestionsCard
+              associationId={associationId}
+              owner={owner}
+              unit={unit}
+              askOpen={askOpen}
+            />
+            </Fragment>
           );
         }),
       )}

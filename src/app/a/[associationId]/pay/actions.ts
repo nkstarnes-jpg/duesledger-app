@@ -396,3 +396,80 @@ export async function setAutopay(associationId: string, formData: FormData) {
         : "Autopay canceled.",
   );
 }
+
+/**
+ * Questions, direction 1 — the owner asks the board. The RPC
+ * (ask_board_question) resolves the caller's current owner row for
+ * the unit, enforces the board's on/off switch and the two-open
+ * cap, and queues the board's email notification; this action is
+ * just the door. Refusals come back in plain words.
+ */
+export async function askBoardQuestion(
+  associationId: string,
+  formData: FormData,
+) {
+  const membership = await getMembership(associationId);
+  if (!membership) {
+    back(associationId, "error", "You are not a member of this association.");
+  }
+  const unitId = String(formData.get("unit_id") ?? "");
+  const question = String(formData.get("question") ?? "").trim();
+  if (!unitId) back(associationId, "error", "Missing unit.");
+  if (!question) back(associationId, "error", "Write your question first.");
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("ask_board_question", {
+    p_association_id: associationId,
+    p_unit_id: unitId,
+    p_question: question,
+  });
+  if (error) back(associationId, "error", error.message);
+
+  revalidatePath(`/a/${associationId}/pay`);
+  revalidatePath(`/a/${associationId}/questions`);
+  back(
+    associationId,
+    "notice",
+    "Question sent to the board. Their answer will arrive by email and appear on this page.",
+  );
+}
+
+/**
+ * Questions, direction 2 — the owner answers a board question for
+ * their unit. The RPC (answer_board_question) checks the question
+ * is open, resolves the caller's owner row, and refuses a second
+ * answer from the same unit in plain words. The answer is visible
+ * to the board only — never to other owners.
+ */
+export async function answerBoardQuestion(
+  associationId: string,
+  formData: FormData,
+) {
+  const membership = await getMembership(associationId);
+  if (!membership) {
+    back(associationId, "error", "You are not a member of this association.");
+  }
+  const unitId = String(formData.get("unit_id") ?? "");
+  const boardQuestionId = String(formData.get("board_question_id") ?? "");
+  const answer = String(formData.get("answer") ?? "").trim();
+  if (!unitId || !boardQuestionId) {
+    back(associationId, "error", "Missing question.");
+  }
+  if (!answer) back(associationId, "error", "Write your answer first.");
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("answer_board_question", {
+    p_board_question_id: boardQuestionId,
+    p_unit_id: unitId,
+    p_answer: answer,
+  });
+  if (error) back(associationId, "error", error.message);
+
+  revalidatePath(`/a/${associationId}/pay`);
+  revalidatePath(`/a/${associationId}/questions`);
+  back(
+    associationId,
+    "notice",
+    "Answer sent. Only the board can see it — no other owner ever does.",
+  );
+}
