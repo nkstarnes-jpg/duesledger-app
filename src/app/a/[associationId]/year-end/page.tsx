@@ -123,6 +123,10 @@ export default async function YearEndPage({
           </tbody>
         </table>
         <p className="small muted">
+          Closing balances count both the cash in the bank and what
+          owners still owe the fund.
+        </p>
+        <p className="small muted">
           “Dues billed” includes late fees of {formatMoney(t.lateFees)}.
           Transfers between funds and corrections are inside the
           started/ended figures, so every column ties to the ledger.
