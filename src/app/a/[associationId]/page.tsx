@@ -43,6 +43,8 @@ export default async function DashboardPage({
     // Filled in below once the current schedule is read.
     dues: false,
     bank: stripeData?.stripe_onboarding_status === "active",
+    // Filled in below once the uninvited owners are counted.
+    invites: false,
   };
 
   // Fund figures on this page are CASH (fund_cash_balances): money
@@ -86,6 +88,24 @@ export default async function DashboardPage({
     .eq("association_id", associationId)
     .is("ownership_end", null);
 
+  // Owners still to invite, counted with the same tests
+  // invite_owners uses (migration 28): current owners with an email
+  // who are not paper-only, have not signed in, and have no invite
+  // stamp yet. While any remain, the "Finish setting up" card stays
+  // up with the invite as its finishing item — even when the other
+  // three steps are done.
+  const { count: uninvitedCount } = await supabase
+    .from("owners")
+    .select("id", { count: "exact", head: true })
+    .eq("association_id", associationId)
+    .is("ownership_end", null)
+    .not("email", "is", null)
+    .neq("email", "")
+    .eq("paper_only", false)
+    .is("portal_user_id", null)
+    .is("invited_at", null);
+  setupDone.invites = (uninvitedCount ?? 0) === 0;
+
   const { data: dues } = await supabase
     .from("dues_schedules")
     .select("name, amount_per_unit, cadence")
@@ -96,7 +116,8 @@ export default async function DashboardPage({
     .maybeSingle();
   setupDone.dues = !!dues;
   const setupAllDone = setupDone.units && setupDone.dues && setupDone.bank;
-  const showSetupCard = !!board && !setupAllDone;
+  const showSetupCard =
+    !!board && (!setupAllDone || (uninvitedCount ?? 0) > 0);
 
   const { data: subscriptionData } = await supabase
     .from("subscriptions")
@@ -183,6 +204,20 @@ export default async function DashboardPage({
               Connect the bank so owners can pay online
             </Link>
             {setupDone.bank ? <span className="muted small"> — done</span> : null}
+          </p>
+          <p style={{ margin: "0.5rem 0" }}>
+            {setupDone.invites ? "✓ " : "→ "}
+            <Link href={`/a/${associationId}/setup?step=5`}>
+              Invite your owners
+            </Link>
+            {setupDone.invites ? (
+              <span className="muted small"> — done</span>
+            ) : (
+              <span className="muted small">
+                {" "}
+                — {uninvitedCount} still to invite
+              </span>
+            )}
           </p>
           <div className="btn-row">
             <Link className="btn" href={`/a/${associationId}/setup`}>
