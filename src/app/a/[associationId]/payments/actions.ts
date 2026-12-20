@@ -5,18 +5,16 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
-import { getBoardMembership } from "@/lib/associations";
 import { fixtureMode } from "@/lib/stripe/server";
+import { runAutopayForAssociation } from "@/lib/autopay";
+import { getBoardMembership } from "@/lib/associations";
 import {
   applyPaymentTransition,
-  chargeAutopayEnrollment,
   createConnectAccount,
   createDashboardLink,
   createOnboardingLink,
   syncConnectStatus,
 } from "@/lib/stripe/connect";
-import { quotePayment } from "@/lib/stripe/fees";
-import { toNumber } from "@/lib/format";
 import type { AssociationPayments } from "@/lib/types";
 
 async function requireBoard(associationId: string) {
@@ -290,146 +288,38 @@ export async function runAutopay(associationId: string) {
   const association = await getAssociationPayments(associationId);
   if (!association) back(associationId, "error", "Association not found.");
 
+  // The run itself lives in lib/autopay — the daily cron runs the
+  // exact same code (restricted to charges whose due date arrived).
+  // The board button charges everything currently owed.
   const service = createServiceClient();
-  const { data: enrollments } = await service
+  const { data: active } = await service
     .from("autopay_enrollments")
-    .select(
-      "id, unit_id, owner_id, method, stripe_customer_id, stripe_payment_method_id",
-    )
+    .select("id")
     .eq("association_id", associationId)
-    .eq("status", "active");
-
-  const rows = enrollments ?? [];
-  if (rows.length === 0) {
+    .eq("status", "active")
+    .limit(1);
+  if (!active || active.length === 0) {
     back(associationId, "notice", "No active autopay enrollments to run.");
   }
 
-  let charged = 0;
-  let skipped = 0;
-  const problems: string[] = [];
-
-  for (const enrollment of rows) {
-    const { data: openCharges } = await service
-      .from("charges")
-      .select("id, amount, operating_portion, reserve_portion, status")
-      .eq("unit_id", enrollment.unit_id)
-      .in("status", ["open", "partially_paid"])
-      .order("due_date", { ascending: true });
-    const { data: allocations } = await service
-      .from("payment_allocations")
-      .select("charge_id, amount, payments!inner(status)")
-      .eq("unit_id", enrollment.unit_id);
-    const paidByCharge = new Map<string, number>();
-    for (const a of (allocations ?? []) as unknown as {
-      charge_id: string;
-      amount: number | string;
-      payments: { status: string };
-    }[]) {
-      if (a.payments.status === "succeeded") {
-        paidByCharge.set(
-          a.charge_id,
-          (paidByCharge.get(a.charge_id) ?? 0) + toNumber(a.amount),
-        );
-      }
-    }
-    const owed = (openCharges ?? []).reduce(
-      (sum, c) =>
-        sum +
-        Math.max(
-          0,
-          toNumber((c as { amount: number | string }).amount) -
-            (paidByCharge.get((c as { id: string }).id) ?? 0),
-        ),
-      0,
-    );
-    if (owed <= 0) {
-      skipped += 1;
-      continue;
-    }
-
-    const method = enrollment.method === "card" ? "card" : "ach";
-    if (method === "card" && !association.cards_enabled) {
-      problems.push("a card autopay enrollment exists but cards are off");
-      continue;
-    }
-    const quote = quotePayment(Math.round(owed * 100), method);
-
-    // The enrollment itself is the standing fee disclosure: the owner
-    // agreed at enrollment that Stripe's at-cost fee is added to each
-    // autopay charge. fee_disclosed_at is stamped for that reason.
-    const { data: payment, error: insertError } = await service
-      .from("payments")
-      .insert({
-        association_id: associationId,
-        unit_id: enrollment.unit_id,
-        owner_id: enrollment.owner_id,
-        charge_id: null,
-        method,
-        status: "pending",
-        amount: quote.totalCents / 100,
-        processing_fee: quote.feeCents / 100,
-        fee_disclosed_at: new Date().toISOString(),
-        stripe_connect_account_id: association.stripe_connect_account_id,
-      })
-      .select("id")
-      .single();
-    if (insertError || !payment) {
-      problems.push(`creating an autopay payment failed: ${insertError?.message}`);
-      continue;
-    }
-
-    try {
-      if (fixtureMode()) {
-        // Fixture mode: no Stripe to collect from — drive the state
-        // machine straight through so the flow is provable offline.
-        await applyPaymentTransition(service, payment.id, "processing");
-        await applyPaymentTransition(service, payment.id, "succeeded");
-      } else {
-        if (!association.stripe_connect_account_id) {
-          throw new Error("the association has no Stripe account yet");
-        }
-        const intent = await chargeAutopayEnrollment(
-          enrollment as {
-            id: string;
-            stripe_customer_id: string;
-            stripe_payment_method_id: string;
-            method: string;
-          },
-          payment as { id: string },
-          quote.totalCents,
-          association.stripe_connect_account_id,
-          "DuesLedger autopay — association dues",
-        );
-        await service
-          .from("payments")
-          .update({ stripe_payment_intent_id: intent.id })
-          .eq("id", payment.id);
-        if (intent.status === "succeeded") {
-          await applyPaymentTransition(service, payment.id, "succeeded");
-        } else if (intent.status === "processing") {
-          await applyPaymentTransition(service, payment.id, "processing");
-        } else if (intent.status === "requires_action") {
-          problems.push(
-            "one autopay charge needs the owner to re-confirm their bank — left pending",
-          );
-        } else {
-          await applyPaymentTransition(service, payment.id, "failed", {
-            failureReason: "The autopay charge did not go through.",
-          });
-        }
-      }
-      charged += 1;
-    } catch (e) {
-      problems.push(e instanceof Error ? e.message : String(e));
-    }
-  }
+  const result = await runAutopayForAssociation(
+    service,
+    {
+      id: associationId,
+      stripe_connect_account_id: association.stripe_connect_account_id,
+      cards_enabled: association.cards_enabled,
+    },
+    { onlyDue: false, today: new Date().toISOString().slice(0, 10) },
+  );
 
   revalidatePath(`/a/${associationId}/payments`);
   revalidatePath(`/a/${associationId}`);
   back(
     associationId,
-    problems.length ? "error" : "notice",
-    `Autopay run: ${charged} charged, ${skipped} skipped (nothing owed)` +
-      (problems.length ? `. Problems: ${problems.join("; ")}` : "."),
+    result.problems.length ? "error" : "notice",
+    `Autopay run: ${result.charged} charged, ${result.skipped} skipped (nothing owed, or already covered)` +
+      (result.problems.length
+        ? `. Problems: ${result.problems.join("; ")}`
+        : "."),
   );
 }
