@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getBoardMembership } from "@/lib/associations";
 import { formatMoney, toNumber } from "@/lib/format";
+import { naturalUnitCompare } from "@/lib/units";
 import type {
   BalanceVerificationRun,
   BankImportBatch,
@@ -224,9 +225,36 @@ export default async function BankPage({
     if (!e) return "Expense (no longer on the recent list)";
     return `Expense ${formatMoney(e.amount)} · ${e.memo} · ${e.created_at.slice(0, 10)}`;
   };
-  const candidatesFor = (l: BankStatementLine): MatchCandidate[] =>
-    toNumber(l.amount) > 0
-      ? payments.map((p) => ({
+  // Order only — who is eligible never changes here. The line&rsquo;s
+  // own month comes first (a December deposit is almost always
+  // December checks); within a group, payments run in natural unit
+  // order (1, 2, 3 … not 1, 10, 11) so a treasurer can tick down the
+  // roster, then by date and amount. Expenses: the line&rsquo;s month
+  // first, then by date.
+  const candidatesFor = (l: BankStatementLine): MatchCandidate[] => {
+    const lineMonth = l.posted_date.slice(0, 7);
+    const monthGroup = (date: string) =>
+      date.slice(0, 7) === lineMonth ? 0 : 1;
+    if (toNumber(l.amount) > 0) {
+      return [...payments]
+        .sort((a, b) => {
+          const dateA = (a.received_at ?? a.created_at).slice(0, 10);
+          const dateB = (b.received_at ?? b.created_at).slice(0, 10);
+          const byGroup = monthGroup(dateA) - monthGroup(dateB);
+          if (byGroup !== 0) return byGroup;
+          const byUnit = naturalUnitCompare(
+            unitLabel.get(a.unit_id) ?? "",
+            unitLabel.get(b.unit_id) ?? "",
+          );
+          if (byUnit !== 0) return byUnit;
+          if (dateA !== dateB) return dateA < dateB ? -1 : 1;
+          return (
+            toNumber(a.amount) -
+            toNumber(a.processing_fee) -
+            (toNumber(b.amount) - toNumber(b.processing_fee))
+          );
+        })
+        .map((p) => ({
           id: p.id,
           kind: "payment" as const,
           label:
@@ -234,13 +262,24 @@ export default async function BankPage({
             ` · ${unitLabel.get(p.unit_id) ?? "unit"} · ` +
             `${(p.received_at ?? p.created_at).slice(0, 10)}`,
           amount: toNumber(p.amount) - toNumber(p.processing_fee),
-        }))
-      : expenses.map((e) => ({
-          id: e.id,
-          kind: "entry" as const,
-          label: `Expense ${formatMoney(e.amount)} · ${e.memo} · ${e.created_at.slice(0, 10)}`,
-          amount: toNumber(e.amount),
         }));
+    }
+    return [...expenses]
+      .sort((a, b) => {
+        const dateA = a.created_at.slice(0, 10);
+        const dateB = b.created_at.slice(0, 10);
+        const byGroup = monthGroup(dateA) - monthGroup(dateB);
+        if (byGroup !== 0) return byGroup;
+        if (dateA !== dateB) return dateA < dateB ? -1 : 1;
+        return toNumber(a.amount) - toNumber(b.amount);
+      })
+      .map((e) => ({
+        id: e.id,
+        kind: "entry" as const,
+        label: `Expense ${formatMoney(e.amount)} · ${e.memo} · ${e.created_at.slice(0, 10)}`,
+        amount: toNumber(e.amount),
+      }));
+  };
 
   const importBound = importLines.bind(null, associationId);
   const autoMatchBound = autoMatch.bind(null, associationId);
@@ -428,6 +467,21 @@ export default async function BankPage({
                   const state = lineState(l);
                   const lineMatches = matchesByLine.get(l.id) ?? [];
                   const matchedAmount = matchedAmountByLine.get(l.id) ?? 0;
+                  const paymentMatchCount = lineMatches.filter(
+                    (m) => m.payment_id,
+                  ).length;
+                  const entryMatchCount =
+                    lineMatches.length - paymentMatchCount;
+                  const matchSummaryParts: string[] = [];
+                  if (paymentMatchCount > 0)
+                    matchSummaryParts.push(
+                      `${paymentMatchCount} payment${paymentMatchCount === 1 ? "" : "s"} matched`,
+                    );
+                  if (entryMatchCount > 0)
+                    matchSummaryParts.push(
+                      `${entryMatchCount} expense${entryMatchCount === 1 ? "" : "s"} matched`,
+                    );
+                  const matchSummary = `${matchSummaryParts.join(" · ")} — ${formatMoney(Math.abs(matchedAmount))}`;
                   return (
                     <tr key={l.id}>
                       <td>{l.posted_date}</td>
@@ -458,27 +512,32 @@ export default async function BankPage({
                       <td>
                         {state === "ignored" ? null : (
                           <>
-                            {lineMatches.map((m) => (
-                              <form key={m.id} action={removeMatchBound}>
-                                <span className="small">
-                                  {matchLabel(m)}
-                                  {m.match_method === "auto"
-                                    ? " · auto-matched"
-                                    : ""}
-                                </span>{" "}
-                                <input
-                                  type="hidden"
-                                  name="match_id"
-                                  value={m.id}
-                                />
-                                <button
-                                  className="btn secondary"
-                                  type="submit"
-                                >
-                                  Remove
-                                </button>
-                              </form>
-                            ))}
+                            {lineMatches.length > 0 ? (
+                              <details open={lineMatches.length <= 3}>
+                                <summary>{matchSummary}</summary>
+                                {lineMatches.map((m) => (
+                                  <form key={m.id} action={removeMatchBound}>
+                                    <span className="small">
+                                      {matchLabel(m)}
+                                      {m.match_method === "auto"
+                                        ? " · auto-matched"
+                                        : ""}
+                                    </span>{" "}
+                                    <input
+                                      type="hidden"
+                                      name="match_id"
+                                      value={m.id}
+                                    />
+                                    <button
+                                      className="btn secondary"
+                                      type="submit"
+                                    >
+                                      Remove
+                                    </button>
+                                  </form>
+                                ))}
+                              </details>
+                            ) : null}
                             {state !== "matched" ? (
                               <LineMatcher
                                 lineId={l.id}
