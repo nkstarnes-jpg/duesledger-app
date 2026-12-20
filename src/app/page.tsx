@@ -145,7 +145,7 @@ function LandingPage() {
             </p>
             <div className="lp-actions">
               <Link className="btn lp-btn-lg" href="/signup">
-                Start your pilot
+                Get started
               </Link>
               <Link className="btn secondary lp-btn-lg" href="/demo">
                 See the live demo
@@ -354,7 +354,7 @@ function LandingPage() {
               Flat. That&rsquo;s the whole price list.
             </span>
             <Link className="btn lp-btn-light lp-btn-block" href="/signup">
-              Start your pilot
+              Get started
             </Link>
             <Link
               className="btn lp-btn-block"
@@ -376,14 +376,12 @@ function LandingPage() {
         </div>
       </section>
 
-      {/* ============ PILOT ============ */}
+      {/* ============ GETTING STARTED ============ */}
       <section className="lp-section" id="pilot">
-        <h2 className="lp-h2">The founding pilot</h2>
+        <h2 className="lp-h2">Getting started</h2>
         <p className="lp-section-lede">
-          DuesLedger is opening a small number of founding pilot spots for
-          self-managed Florida condominium associations of 25–60 units. This is
-          a pilot, not a finished national launch — and that&rsquo;s the deal
-          in your favor:
+          DuesLedger is $39 a month for any self-managed board. Every
+          feature in, no per-unit pricing, no add-ons that switch on later.
         </p>
         <div className="lp-grid lp-grid-3">
           <div className="lp-tile">
@@ -395,11 +393,10 @@ function LandingPage() {
             </p>
           </div>
           <div className="lp-tile">
-            <h3>Six months at $39/month</h3>
+            <h3>Cancel anytime</h3>
             <p>
-              And it stays $39 after the pilot — the founding price is
-              locked for founding boards. Cancel anytime. If you leave, you
-              export everything — your records were never hostage.
+              No contract and no lock-in. If you leave, you export
+              everything — your records were never hostage.
             </p>
           </div>
           <div className="lp-tile">
@@ -412,7 +409,7 @@ function LandingPage() {
         </div>
         <div className="btn-row">
           <Link className="btn lp-btn-lg" href="/signup">
-            Start your pilot
+            Get started
           </Link>
         </div>
       </section>
@@ -448,8 +445,8 @@ function LandingPage() {
       <section className="lp-section" id="contact">
         <h2 className="lp-h2">Contact &amp; support</h2>
         <p className="lp-section-lede">
-          Support is by email, and a human answers — at pilot size, the
-          founder is the support desk. Email us at{" "}
+          Support is by email, and a human answers — the founder is the
+          support desk. Email us at{" "}
           <a href="mailto:support@duesledger.com">support@duesledger.com</a>{" "}
           and we&rsquo;ll get back to you.
         </p>
