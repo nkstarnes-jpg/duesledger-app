@@ -238,6 +238,54 @@ export async function createAutopaySetupIntent(
   );
 }
 
+/**
+ * Start live autopay enrollment: a Stripe Checkout session in SETUP
+ * mode on the association's connected account. The owner enters their
+ * bank details on Stripe's hosted page (we never see or store them);
+ * when the session completes, the already-subscribed
+ * checkout.session.completed webhook reads the finished SetupIntent
+ * and writes the autopay_enrollments row. The enrollment context
+ * rides in metadata on BOTH the session and the SetupIntent, so the
+ * webhook can rebuild the row from either object.
+ */
+export async function createAutopaySetupSession(
+  connectAccountId: string,
+  customerId: string,
+  context: {
+    associationId: string;
+    unitId: string;
+    ownerId: string;
+    method: "ach" | "card";
+    cardsEnabled: boolean;
+  },
+  baseUrl: string,
+): Promise<Stripe.Checkout.Session> {
+  const stripe = getStripe();
+  const metadata = {
+    product: "duesledger",
+    autopay_setup: "1",
+    association_id: context.associationId,
+    unit_id: context.unitId,
+    owner_id: context.ownerId,
+    method: context.method,
+  };
+  return stripe.checkout.sessions.create(
+    {
+      mode: "setup",
+      customer: customerId,
+      payment_method_types:
+        context.method === "card" && context.cardsEnabled
+          ? ["card"]
+          : ["us_bank_account"],
+      setup_intent_data: { metadata },
+      metadata,
+      success_url: `${baseUrl}/a/${context.associationId}/pay?autopay=on`,
+      cancel_url: `${baseUrl}/a/${context.associationId}/pay?autopay=canceled`,
+    },
+    { stripeAccount: connectAccountId },
+  );
+}
+
 /** Create (or reuse) a Stripe customer for an owner on the connected account. */
 export async function ensureStripeCustomer(
   connectAccountId: string,
