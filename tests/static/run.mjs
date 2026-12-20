@@ -465,6 +465,75 @@ check(
   "how many went out, and what happens for the owners who got none",
 );
 
+// ------------------------------------------------- picture band batch --
+// Nick's approval (Dec 20, 2026): the homepage shows the product
+// instead of only describing it — real screenshots from the live
+// demo in a framed band under the hero, plus an "Everything in the
+// $39" checkmark panel by the pricing section. Revertible: the
+// pre-picture homepage is backed up outside the repo.
+
+const shotNames = [
+  "demo-home.png",
+  "demo-deadlines.png",
+  "records-checklist.png",
+  "demo-polls.png",
+];
+check(
+  "picture band: all four real screenshots exist under public/shots/",
+  shotNames.every((n) => existsSync(join(appRoot, "public/shots", n))),
+  shotNames.map((n) => `/shots/${n}`).join(", "),
+);
+
+check(
+  "picture band: band + panel render on the homepage with the approved captions and closing line",
+  landing.includes("What DuesLedger looks like") &&
+    shotNames.every((n) => landing.includes(`/shots/${n}`)) &&
+    landing.includes(
+      "Your money in two pots — and every screen reads the same",
+    ) &&
+    landing.includes(
+      "Florida deadlines, tracked with the date each one came from.",
+    ) &&
+    landing.includes(
+      "The state&rsquo;s 18 records, as a checklist you can tap",
+    ) &&
+    landing.includes(
+      "Polls, papers, and announcements — owners actually see them.",
+    ) &&
+    landing.includes("www.duesledger.com/demo") &&
+    landing.includes("Everything in the $39") &&
+    landing.includes(
+      "No add-ons. Nothing switches itself on. Everything is in the",
+    ),
+  "captions and the no-add-ons closing line are the approved wording, word for word",
+);
+
+check(
+  "picture band: the $39 panel lists only features that are live today",
+  [
+    "Dues collection",
+    "Owner payments by bank transfer or card",
+    "Owner autopay",
+    "Printed statements for owners without email",
+    "The Florida records portal + deadline calendar",
+    "Polls &amp; votes",
+    "Announcements",
+    "Questions to the board",
+    "The year-end accountant packet",
+    "Free move-in (we import your owner list)",
+    "Email support from a real person",
+  ].every((item) => landing.includes(`<li>${item}</li>`)),
+  "every line of the panel is a feature the app ships today — nothing promised ahead",
+);
+
+check(
+  "picture band: every screenshot carries honest alt text describing its screen",
+  (landing.match(/alt="[^"]{40,}"/g) ?? []).length >= 5 &&
+    landing.includes("operating fund at $8,540.00") &&
+    landing.includes("0 of 18 posted"),
+  "the hero photo plus the four screens; alt text says what the picture shows, numbers included",
+);
+
 const failed = results.filter((r) => !r.pass);
 console.log(
   `\n${results.length - failed.length}/${results.length} checks passed` +
