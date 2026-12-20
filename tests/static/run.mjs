@@ -111,11 +111,54 @@ check(
   read("src/components/AddToHomeScreen.tsx").includes(
     "Put DuesLedger on your home screen",
   ) &&
-    read("src/components/AddToHomeScreen.tsx").includes("beforeinstallprompt") &&
+    read("src/components/useHomeScreenInstall.ts").includes("beforeinstallprompt") &&
+    read("src/components/AddToHomeScreen.tsx").includes("useHomeScreenInstall") &&
     read("src/components/AddToHomeScreen.tsx").includes("Add to Home Screen") &&
     read("src/app/a/[associationId]/pay/page.tsx").includes("AddToHomeScreen") &&
     read("src/app/a/[associationId]/page.tsx").includes("AddToHomeScreen"),
-  "one-tap install where the browser offers it; two-step guide on iPhone",
+  "one-tap install where the browser offers it; two-step guide on iPhone; the prompt capture lives in the shared hook",
+);
+
+// ------------------------------------------------- placement batch --
+// Nick's ruling (Dec 20, 2026): the home-screen card sits BELOW the
+// main action everywhere — first thing on screen is the money and
+// the action the user came for.
+
+const paySrc = read("src/app/a/[associationId]/pay/page.tsx");
+check(
+  "pay page: home-screen card renders below the pay card (balance + Pay button first)",
+  paySrc.indexOf("Pay the full balance") !== -1 &&
+    paySrc.indexOf("Pay the full balance") <
+      paySrc.lastIndexOf("<AddToHomeScreen") &&
+    paySrc.includes("{!sp.paid ? <AddToHomeScreen /> : null}"),
+  "the card moved from above the balance to under the pay card; the plain-visit render is the below-the-card one",
+);
+
+check(
+  "pay page: after a payment, the card sits under the receipt confirmation",
+  paySrc.indexOf("your payment is on its way") !== -1 &&
+    paySrc.indexOf("your payment is on its way") <
+      paySrc.indexOf("<AddToHomeScreen") &&
+    paySrc.includes("{sp.paid ? <AddToHomeScreen /> : null}"),
+  "checkout returns to /pay?paid=1; the card renders directly under the Thank-you notice, and only there (never twice)",
+);
+
+const homeSrc = read("src/app/a/[associationId]/page.tsx");
+check(
+  "board home: home-screen card sits at the bottom, below the fund balance cards",
+  homeSrc.indexOf("Owed by owners") !== -1 &&
+    homeSrc.indexOf("Owed by owners") < homeSrc.indexOf("<AddToHomeScreen") &&
+    homeSrc.indexOf("DuesLedger billing") < homeSrc.indexOf("<AddToHomeScreen"),
+  "Operating / Reserve / Owed cards (and everything else) render before the card; it is the page's last element",
+);
+
+check(
+  "footer keeps a quiet Add to home screen link on the shared install hook",
+  read("src/app/a/[associationId]/layout.tsx").includes("AddToHomeScreenLink") &&
+    read("src/components/AddToHomeScreenLink.tsx").includes("Add to home screen") &&
+    read("src/components/AddToHomeScreenLink.tsx").includes("useHomeScreenInstall") &&
+    read("src/components/AddToHomeScreenLink.tsx").includes("standalone"),
+  "the way back after Not now: same prompt/guide flow as the card, hidden only when already installed",
 );
 
 check(
