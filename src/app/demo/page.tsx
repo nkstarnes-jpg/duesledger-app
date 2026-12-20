@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { createServiceClient } from "@/lib/supabase/service";
 import { getChargeBalances } from "@/lib/charges";
@@ -24,6 +25,24 @@ import type {
 // exactly what a board sees.
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: { absolute: "See DuesLedger Running — Live Demo" },
+  description:
+    "Watch a fictional Florida condo board run on DuesLedger: dues, two-fund books, reserves, deadlines, and owner records — live numbers, no sign-up needed.",
+  alternates: { canonical: "https://duesledger.com/demo" },
+  openGraph: {
+    title: "See DuesLedger Running — Live Demo",
+    description:
+      "Watch a fictional Florida condo board run on DuesLedger: dues, two-fund books, reserves, deadlines, and owner records — live numbers, no sign-up needed.",
+    url: "https://duesledger.com/demo",
+  },
+  twitter: {
+    title: "See DuesLedger Running — Live Demo",
+    description:
+      "Watch a fictional Florida condo board run on DuesLedger: dues, two-fund books, reserves, deadlines, and owner records — live numbers, no sign-up needed.",
+  },
+};
 
 const DEADLINE_LABELS: Partial<Record<DeadlineType, string>> = {
   annual_meeting: "Annual meeting",
