@@ -129,7 +129,7 @@ export async function inviteOwnersFromSetup(associationId: string) {
       associationId,
       5,
       "error",
-      "Email is not set up yet, so invites can't be sent. Owners can still sign in at duesledger.com with the email address on their record — and you can send the invites later from the People page.",
+      "Email is not set up yet, so invites can't be sent. Owners can still sign in at www.duesledger.com with the email address on their record — and you can send the invites later from the People page.",
     );
   }
 

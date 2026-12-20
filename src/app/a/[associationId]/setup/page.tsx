@@ -401,7 +401,7 @@ export default async function SetupPage({
               <p className="muted">
                 One email to each owner who has not signed in yet,
                 saying how to see their balance and pay online: sign
-                in at duesledger.com with the email address on their
+                in at www.duesledger.com with the email address on their
                 record, then tap the card that asks if their unit is
                 theirs. Nothing about how they pay changes until they
                 sign in — owners who pay by check can ignore the
