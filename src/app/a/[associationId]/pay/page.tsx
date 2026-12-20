@@ -142,6 +142,12 @@ export default async function PayPage({
           few days to settle; your balance updates when the bank confirms.
         </div>
       ) : null}
+      {/* Receipt moment (Nick, Dec 20, 2026): right after a payment,
+          the home-screen card sits directly under the confirmation —
+          the owner is thinking "I'll do this again next month." On a
+          plain visit it renders below the pay card instead (see the
+          bottom of this page); never both. */}
+      {sp.paid ? <AddToHomeScreen /> : null}
       {sp.canceled ? (
         <div className="notice warn">
           Payment canceled — nothing was charged.
@@ -166,8 +172,6 @@ export default async function PayPage({
           You can still pay by check — ask your board where to send it.
         </div>
       ) : null}
-
-      <AddToHomeScreen />
 
       {myOwners.length === 0 && unclaimed.length === 0 ? (
         <div className="card">
@@ -607,6 +611,12 @@ export default async function PayPage({
           );
         }),
       )}
+
+      {/* Below the pay card (Nick, Dec 20, 2026): balance and the Pay
+          button are the first thing on this page; the home-screen
+          shortcut belongs underneath them. Skipped on the receipt
+          view, where the card already sits under the confirmation. */}
+      {!sp.paid ? <AddToHomeScreen /> : null}
 
       {myOwners.length > 0 ? (
         <YourAssociation
