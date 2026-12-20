@@ -98,6 +98,8 @@ export interface Owner {
   portal_user_id: string | null;
   /** Board-set flag: this owner does not use email — paper only. */
   paper_only: boolean;
+  /** When the owner was last emailed their sign-in invite (migration 28). */
+  invited_at: string | null;
 }
 
 export interface UnitBalance {
