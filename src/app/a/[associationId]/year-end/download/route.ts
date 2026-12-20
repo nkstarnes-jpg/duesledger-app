@@ -82,6 +82,7 @@ export async function GET(
       (f) =>
         `  ${f.name}: started ${money(f.opening)}, billed ${money(f.duesBilled + f.lateFees)}, collected ${money(f.paymentsCollected)}, spent ${money(f.expenses)}, ended ${money(f.closing)}`,
     ),
+    "Closing balances count both the cash in the bank and what owners still owe the fund.",
     "",
     data.reserve.requiredTotal
       ? `Reserve: ${money(data.reserve.balance ?? 0)} of ${money(data.reserve.requiredTotal)} called for by the study (${data.reserve.percentFunded?.toFixed(1)}% funded).`
