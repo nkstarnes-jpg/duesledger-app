@@ -585,7 +585,7 @@ export default async function DemoPage() {
                   per month, per association
                 </span>
                 <span className="lp-price-flat">
-                  $39/mo flat — locked for founding boards.
+                  $39/mo flat.
                 </span>
                 <Link
                   className="btn lp-btn-light lp-btn-block"
