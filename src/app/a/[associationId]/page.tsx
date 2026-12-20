@@ -9,6 +9,7 @@ import {
 } from "@/lib/charges";
 import { formatMoney, toNumber } from "@/lib/format";
 import type { FundBalance, ReserveStatus } from "@/lib/types";
+import AddToHomeScreen from "@/components/AddToHomeScreen";
 
 export default async function DashboardPage({
   params,
@@ -147,6 +148,7 @@ export default async function DashboardPage({
 
   return (
     <>
+      <AddToHomeScreen />
       {autoPosted ? (
         <div className="notice info">
           {periodLabel(autoPosted.period)} dues posted:{" "}
