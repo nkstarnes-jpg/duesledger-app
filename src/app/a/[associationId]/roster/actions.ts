@@ -236,7 +236,7 @@ export async function inviteOwners(associationId: string) {
   if (!emailSendingReady()) {
     back(
       associationId,
-      "Email is not set up yet, so invites can't be sent. Owners can still sign in at duesledger.com with the email address on their record.",
+      "Email is not set up yet, so invites can't be sent. Owners can still sign in at www.duesledger.com with the email address on their record.",
     );
   }
 
@@ -266,7 +266,7 @@ export async function resendOwnerInvite(
   if (!emailSendingReady()) {
     back(
       associationId,
-      "Email is not set up yet, so invites can't be sent. Owners can still sign in at duesledger.com with the email address on their record.",
+      "Email is not set up yet, so invites can't be sent. Owners can still sign in at www.duesledger.com with the email address on their record.",
     );
   }
 

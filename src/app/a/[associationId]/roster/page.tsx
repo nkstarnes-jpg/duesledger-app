@@ -103,7 +103,7 @@ export default async function RosterPage({
             <p className="muted">
               Email each owner who has not signed in yet, with how to
               see their balance and pay online: sign in at
-              duesledger.com with the email address on their record,
+              www.duesledger.com with the email address on their record,
               then tap the card that asks if their unit is theirs. An
               owner is never invited twice by this button — to send
               one again, use the resend in their Edit panel below.
