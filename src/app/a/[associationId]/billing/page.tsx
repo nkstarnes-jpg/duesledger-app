@@ -10,7 +10,7 @@ import type { Subscription } from "@/lib/types";
 import { openBillingPortal, startBillingCheckout } from "./actions";
 
 const STATUS_LABEL: Record<string, string> = {
-  pilot: "Pilot — free",
+  pilot: "Free while you get set up",
   active: "Active",
   past_due: "Past due",
   cancelled: "Cancelled",
@@ -109,12 +109,6 @@ export default async function BillingPage({
                 <span className={`badge ${STATUS_BADGE[status]}`}>
                   {STATUS_LABEL[status]}
                 </span>
-                {subscription?.founding_board ? (
-                  <>
-                    {" "}
-                    <span className="badge">Founding Board</span>
-                  </>
-                ) : null}
               </td>
             </tr>
             {status === "pilot" && subscription?.trial_end ? (
@@ -134,7 +128,7 @@ export default async function BillingPage({
 
         {!configured ? (
           <p className="muted">
-            Billing isn&rsquo;t switched on for this install yet, so pilot
+            Billing isn&rsquo;t switched on for this install yet, so
             associations run free. When it is, subscribing happens on
             Stripe&rsquo;s secure checkout — this page never asks for a
             card number.
@@ -195,11 +189,10 @@ export default async function BillingPage({
       </div>
 
       <div className="card">
-        <h2>Founding Boards</h2>
+        <h2>Start at $0</h2>
         <p>
-          Pilot boards onboard as <strong>Founding Boards</strong> at $0
-          until they convert. Two ways to apply it, both on
-          Stripe-hosted pages:
+          Boards run at <strong>$0</strong> until they convert to a paid
+          plan. Two ways to apply it, both on Stripe-hosted pages:
         </p>
         <ol>
           <li>
@@ -209,7 +202,7 @@ export default async function BillingPage({
             code takes 100% off the first 3 months.
           </li>
           <li>
-            <strong>One click:</strong> use the Founding Board checkout
+            <strong>One click:</strong> use the one-click checkout
             button below — it applies {FOUNDING_PROMOTION_CODE}{" "}
             automatically and adds a {FOUNDING_TRIAL_DAYS}-day free
             trial before the first charge.
@@ -221,7 +214,7 @@ export default async function BillingPage({
             <input type="hidden" name="founding" value="1" />
             <div className="btn-row">
               <button className="btn secondary" type="submit">
-                Founding Board checkout (monthly, code applied)
+                One-click checkout (monthly, code applied)
               </button>
             </div>
           </form>
