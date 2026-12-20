@@ -5,6 +5,8 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
 import { getBoardMembership } from "@/lib/associations";
+import { emailSendingReady } from "@/lib/email/provider";
+import { inviteResultMessage, type InviteCounts } from "@/lib/invites";
 
 function backTo(
   associationId: string,
@@ -110,4 +112,34 @@ export async function addUnitWithOwner(
     "notice",
     `Unit ${unitLabel} added — ${ownerName} is the owner.`,
   );
+}
+
+/**
+ * Step 5, the finishing step: invite the owners. The same bulk
+ * invite as the People page button (migration 28's invite_owners —
+ * one queue, one stamp, never twice), worded with the same counted
+ * confirmation. Email readiness is checked first, in plain words,
+ * exactly like the roster action: nothing queues silently while no
+ * provider is configured.
+ */
+export async function inviteOwnersFromSetup(associationId: string) {
+  await requireBoard(associationId, 5);
+  if (!emailSendingReady()) {
+    backTo(
+      associationId,
+      5,
+      "error",
+      "Email is not set up yet, so invites can't be sent. Owners can still sign in at duesledger.com with the email address on their record — and you can send the invites later from the People page.",
+    );
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("invite_owners", {
+    p_association_id: associationId,
+  });
+  if (error) backTo(associationId, 5, "error", error.message);
+
+  revalidatePath(`/a/${associationId}/roster`);
+  revalidatePath(`/a/${associationId}`);
+  backTo(associationId, 5, "notice", inviteResultMessage(data as InviteCounts));
 }

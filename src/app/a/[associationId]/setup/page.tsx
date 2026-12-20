@@ -11,7 +11,11 @@ import {
   refreshConnectStatus,
   startOnboarding,
 } from "../payments/actions";
-import { addUnitWithOwner, updateAssociationDetails } from "./actions";
+import {
+  addUnitWithOwner,
+  inviteOwnersFromSetup,
+  updateAssociationDetails,
+} from "./actions";
 import PasteRoster from "./PasteRoster";
 
 const STEP_TITLES = [
@@ -19,6 +23,7 @@ const STEP_TITLES = [
   "Add your units",
   "Set the dues",
   "Connect the bank",
+  "Invite your owners",
 ];
 
 export default async function SetupPage({
@@ -69,12 +74,47 @@ export default async function SetupPage({
   const schedules = (schedulesData ?? []) as unknown as DuesSchedule[];
   const currentSchedule = schedules[0] ?? null;
 
+  // Step 5 state: the invite buckets, counted with the same tests
+  // invite_owners uses (migration 28) — current owners only; an
+  // owner still to invite has an email, is not paper-only, has not
+  // signed in, and has no invite stamp yet.
+  const { data: inviteOwnersData } = await supabase
+    .from("owners")
+    .select("id, email, paper_only, portal_user_id, invited_at")
+    .eq("association_id", associationId)
+    .is("ownership_end", null);
+  const inviteOwners = (inviteOwnersData ?? []) as {
+    id: string;
+    email: string | null;
+    paper_only: boolean;
+    portal_user_id: string | null;
+    invited_at: string | null;
+  }[];
+  const invite = {
+    total: inviteOwners.length,
+    toInvite: inviteOwners.filter(
+      (o) =>
+        !o.portal_user_id &&
+        o.email &&
+        o.email.trim() !== "" &&
+        !o.paper_only &&
+        !o.invited_at,
+    ).length,
+    noEmail: inviteOwners.filter(
+      (o) => !o.portal_user_id && (!o.email || o.email.trim() === ""),
+    ).length,
+    invited: inviteOwners.filter((o) => !o.portal_user_id && o.invited_at)
+      .length,
+    claimed: inviteOwners.filter((o) => o.portal_user_id).length,
+  };
+
   const done = {
     units: units.length > 0,
     dues: schedules.length > 0,
     bank: association.stripe_onboarding_status === "active",
+    invites: invite.total > 0 && invite.toInvite === 0,
   };
-  const allDone = done.units && done.dues && done.bank;
+  const allDone = done.units && done.dues && done.bank && done.invites;
 
   // No step asked for: resume at the first unfinished step, rendered
   // right here. This used to redirect to ?step=N — and anything that
@@ -83,20 +123,23 @@ export default async function SetupPage({
   // wizard. Rendering the step directly makes every state of the
   // association show its content on the first response. An explicit
   // step is always honored — every step can be revisited. A finished
-  // association lands on step 4, which is its "all done" screen.
+  // association lands on step 5, which is its "all done" screen —
+  // the invite is the finishing step, so a board that has done
+  // everything else lands there whether or not anyone is left to
+  // invite.
   const requested = Number(sp.step ?? "");
   const step =
-    Number.isInteger(requested) && requested >= 1 && requested <= 4
+    Number.isInteger(requested) && requested >= 1 && requested <= 5
       ? requested
       : allDone
-        ? 4
+        ? 5
         : !done.units
           ? 2
           : !done.dues
             ? 3
             : !done.bank
               ? 4
-              : 1;
+              : 5;
 
   const fixture = fixtureMode();
   const detailsBound = updateAssociationDetails.bind(null, associationId);
@@ -104,9 +147,10 @@ export default async function SetupPage({
   const setupScheduleBound = createScheduleFromSetup.bind(null, associationId);
   const onboardingBound = startOnboarding.bind(null, associationId);
   const refreshBound = refreshConnectStatus.bind(null, associationId);
+  const inviteBound = inviteOwnersFromSetup.bind(null, associationId);
 
   // Step 1 (name/city) has no tracked state, so it never shows a ✓.
-  const stepDone = [false, done.units, done.dues, done.bank];
+  const stepDone = [false, done.units, done.dues, done.bank, done.invites];
 
   return (
     <>
@@ -117,7 +161,7 @@ export default async function SetupPage({
       </p>
       <h1 style={{ marginTop: 0 }}>Finish setting up</h1>
       <p className="muted">
-        Step {step} of 4 — {STEP_TITLES[step - 1]}. One thing at a time;
+        Step {step} of 5 — {STEP_TITLES[step - 1]}. One thing at a time;
         you can leave and pick up right here whenever you come back.
       </p>
       <p className="small" style={{ marginBottom: "1.5rem" }}>
@@ -278,8 +322,17 @@ export default async function SetupPage({
                 holds it.
               </p>
               <div className="btn-row">
-                <Link className="btn" href={`/a/${associationId}`}>
-                  All done — go to Home →
+                <Link
+                  className="btn"
+                  href={`/a/${associationId}/setup?step=5`}
+                >
+                  Continue →
+                </Link>
+                <Link
+                  className="btn secondary"
+                  href={`/a/${associationId}`}
+                >
+                  Go to Home
                 </Link>
               </div>
             </>
@@ -305,7 +358,10 @@ export default async function SetupPage({
                     </button>
                   </form>
                 ) : null}
-                <Link className="btn secondary" href={`/a/${associationId}`}>
+                <Link
+                  className="btn secondary"
+                  href={`/a/${associationId}/setup?step=5`}
+                >
                   Do this later
                 </Link>
               </div>
@@ -315,6 +371,106 @@ export default async function SetupPage({
                   off — the step lights up once the keys are in.
                 </p>
               ) : null}
+            </>
+          )}
+        </div>
+      ) : null}
+
+      {step === 5 ? (
+        <div className="card">
+          <h2>Your board is set up — now invite your owners</h2>
+          {invite.total === 0 ? (
+            <>
+              <p className="muted">
+                There are no owners on the roster yet, so there is
+                nobody to invite. Add your units and owners first —
+                the invites go to the email address on each
+                owner&rsquo;s record.
+              </p>
+              <div className="btn-row">
+                <Link
+                  className="btn"
+                  href={`/a/${associationId}/setup?step=2`}
+                >
+                  ← Back to adding units
+                </Link>
+              </div>
+            </>
+          ) : invite.toInvite > 0 ? (
+            <>
+              <p className="muted">
+                One email to each owner who has not signed in yet,
+                saying how to see their balance and pay online: sign
+                in at duesledger.com with the email address on their
+                record, then tap the card that asks if their unit is
+                theirs. Nothing about how they pay changes until they
+                sign in — owners who pay by check can ignore the
+                email.
+              </p>
+              <p>
+                <strong>
+                  {invite.toInvite} owner{invite.toInvite === 1 ? "" : "s"}
+                </strong>{" "}
+                will get the email.
+                {invite.noEmail > 0
+                  ? ` ${invite.noEmail} owner${invite.noEmail === 1 ? " has" : "s have"} no email on file — they keep getting paper statements.`
+                  : ""}
+                {invite.invited > 0
+                  ? ` ${invite.invited} already invited.`
+                  : ""}
+                {invite.claimed > 0
+                  ? ` ${invite.claimed} already signed in.`
+                  : ""}
+              </p>
+              {!done.bank ? (
+                <p className="small muted">
+                  Your bank is not connected yet (step 4). Owners can
+                  sign in and see their balance as soon as they are
+                  invited; paying online turns on once the bank is
+                  connected.
+                </p>
+              ) : null}
+              <div className="btn-row">
+                <form action={inviteBound}>
+                  <button className="btn" type="submit">
+                    Invite {invite.toInvite} owner
+                    {invite.toInvite === 1 ? "" : "s"} →
+                  </button>
+                </form>
+                <Link className="btn secondary" href={`/a/${associationId}`}>
+                  Do this later
+                </Link>
+              </div>
+              <p className="small muted">
+                Skipping is fine — the same button waits on the People
+                page whenever you are ready.
+              </p>
+            </>
+          ) : (
+            <>
+              <p>
+                <span className="badge ok">All invited</span> — every
+                owner with an email on file has been invited or has
+                already signed in.
+                {invite.noEmail > 0
+                  ? ` ${invite.noEmail} owner${invite.noEmail === 1 ? " has" : "s have"} no email — they get paper statements.`
+                  : ""}
+              </p>
+              <div className="btn-row">
+                <Link className="btn" href={`/a/${associationId}`}>
+                  All done — go to Home →
+                </Link>
+                <Link
+                  className="btn secondary"
+                  href={`/a/${associationId}/roster`}
+                >
+                  People page
+                </Link>
+              </div>
+              <p className="small muted">
+                Invited someone who never got it? Resend a single
+                invite from their Edit panel on the People page.
+              </p>
             </>
           )}
         </div>
