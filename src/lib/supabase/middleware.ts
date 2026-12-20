@@ -62,12 +62,12 @@ export async function updateSession(request: NextRequest) {
   const isStripeWebhook =
     request.nextUrl.pathname === "/api/stripe/webhook";
 
-  // The autopay cron is called by Vercel Cron, which carries no
-  // session either. It authenticates with the CRON_SECRET bearer
-  // header, checked inside the route — without this exemption the
-  // daily run would bounce to /login and no autopay charge would
-  // ever fire.
-  const isCronRoute = request.nextUrl.pathname === "/api/cron/autopay";
+  // The cron routes are called by Vercel Cron, which carries no
+  // session either. They authenticate with the CRON_SECRET bearer
+  // header, checked inside each route — without this exemption the
+  // runs would bounce to /login and no autopay charge or queued
+  // email would ever fire.
+  const isCronRoute = request.nextUrl.pathname.startsWith("/api/cron/");
 
   if (!user && !isAuthPage && !isPublicPage && !isStripeWebhook && !isCronRoute) {
     const url = request.nextUrl.clone();
