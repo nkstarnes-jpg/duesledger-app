@@ -294,7 +294,6 @@ export default async function DashboardPage({
                 ? "$468/year"
                 : "$39/month"}
               , flat, no per-unit fees.
-              {subscription.founding_board ? " Founding Board." : ""}
             </>
           ) : subscription?.status === "past_due" ? (
             <>
@@ -308,11 +307,8 @@ export default async function DashboardPage({
             </>
           ) : (
             <>
-              Pilot — running free
-              {subscription?.founding_board
-                ? " as a Founding Board"
-                : ""}
-              . Subscribe any time; it&rsquo;s a flat $39/month.
+              Free while you get set up. Subscribe any time; it&rsquo;s a
+              flat $39/month.
             </>
           )}
         </p>
