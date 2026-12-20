@@ -83,6 +83,7 @@ export async function addOwner(associationId: string, formData: FormData) {
     phone: String(formData.get("phone") ?? "").trim() || null,
     mailing_address:
       String(formData.get("mailing_address") ?? "").trim() || null,
+    paper_only: formData.get("paper_only") === "on",
     ownership_start: start,
   });
   if (error) back(associationId, error.message);
@@ -105,6 +106,7 @@ export async function updateOwner(associationId: string, formData: FormData) {
       phone: String(formData.get("phone") ?? "").trim() || null,
       mailing_address:
         String(formData.get("mailing_address") ?? "").trim() || null,
+      paper_only: formData.get("paper_only") === "on",
     })
     .eq("id", ownerId)
     .eq("association_id", associationId);

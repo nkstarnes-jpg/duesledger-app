@@ -38,7 +38,7 @@ export default async function RosterPage({
   const { data: ownersData } = await supabase
     .from("owners")
     .select(
-      "id, association_id, unit_id, display_name, email, phone, mailing_address, ownership_start, ownership_end",
+      "id, association_id, unit_id, display_name, email, phone, mailing_address, ownership_start, ownership_end, paper_only",
     )
     .eq("association_id", associationId)
     .is("ownership_end", null)
@@ -99,7 +99,14 @@ export default async function RosterPage({
                       <span className="muted small"> · {unit.building}</span>
                     ) : null}
                   </td>
-                  <td>{owner ? owner.display_name : <span className="muted">—</span>}</td>
+                  <td>
+                    {owner ? owner.display_name : <span className="muted">—</span>}
+                    {owner?.paper_only ? (
+                      <span className="badge warn" style={{ marginLeft: "0.5rem" }}>
+                        Paper only
+                      </span>
+                    ) : null}
+                  </td>
                   <td>{owner?.email ?? <span className="muted">—</span>}</td>
                   <td>{owner?.phone ?? <span className="muted">—</span>}</td>
                   <td>{formatMoney(balance)}</td>
@@ -187,6 +194,16 @@ export default async function RosterPage({
                               defaultValue={owner.mailing_address ?? ""}
                             />
                           </label>
+                          <label style={{ fontWeight: 400 }}>
+                            <input
+                              type="checkbox"
+                              name="paper_only"
+                              defaultChecked={owner.paper_only}
+                              style={{ width: "auto", marginRight: "0.5rem" }}
+                            />
+                            No email — paper only (this owner gets printed
+                            statements in the print pack)
+                          </label>
                           <div className="btn-row">
                             <button className="btn" type="submit">
                               Save owner
@@ -266,6 +283,14 @@ export default async function RosterPage({
             <input id="mailing_address" name="mailing_address" type="text" />
             <label htmlFor="ownership_start">Ownership started</label>
             <input id="ownership_start" name="ownership_start" type="date" />
+            <label style={{ fontWeight: 400 }}>
+              <input
+                type="checkbox"
+                name="paper_only"
+                style={{ width: "auto", marginRight: "0.5rem" }}
+              />
+              No email — paper only (printed statements, no email)
+            </label>
             <label style={{ fontWeight: 400 }}>
               <input
                 type="checkbox"
