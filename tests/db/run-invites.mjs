@@ -111,9 +111,10 @@ for (const f of migrationFiles) {
     record(`migration applies: ${f}`, false, String(e.message || e));
   }
 }
-check('invites migration present (28 total)',
-  migrationFiles.length === 28 &&
-    migrationFiles.includes('20261220000028_owner_invites.sql'),
+check('invites migrations present (29 total)',
+  migrationFiles.length === 29 &&
+    migrationFiles.includes('20261220000028_owner_invites.sql') &&
+    migrationFiles.includes('20261220000029_invite_email_www.sql'),
   `${migrationFiles.length} files`);
 
 try {
@@ -223,7 +224,7 @@ const row1 = rows.find((r) => r.recipient_email === 'one@example.com');
 check('the invite names the association, the sign-in URL, and the owner\u2019s OWN email in the instructions',
   row1.subject === "Your board uses DuesLedger — here's how to see and pay your dues" &&
     row1.body.includes('Invite Palms') &&
-    row1.body.includes('https://duesledger.com') &&
+    row1.body.includes('https://www.duesledger.com') &&
     row1.body.includes('sign in with this email address: one@example.com') &&
     row1.body.includes('Unit 1') &&
     row1.body.includes(`/a/${ASSOC}/pay`) &&

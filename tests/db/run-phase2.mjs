@@ -113,8 +113,8 @@ const phase2MigrationFiles = [
   '20261218000008_payment_functions.sql',
   '20261218000009_payments_rls.sql',
 ];
-check('all 3 Phase 2 migrations present (28 total with Phases 3–5, Stage 2, Questions + Invites)',
-  migrationFiles.length === 28 &&
+check('all 3 Phase 2 migrations present (29 total with Phases 3–5, Stage 2, Questions, Invites + Invite www)',
+  migrationFiles.length === 29 &&
     phase2MigrationFiles.every((f) => migrationFiles.includes(f)),
   `${migrationFiles.length} files`);
 
