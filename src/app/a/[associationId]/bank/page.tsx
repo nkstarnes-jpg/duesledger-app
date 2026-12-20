@@ -254,15 +254,19 @@ export default async function BankPage({
             (toNumber(b.amount) - toNumber(b.processing_fee))
           );
         })
-        .map((p) => ({
-          id: p.id,
-          kind: "payment" as const,
-          label:
-            `Payment ${formatMoney(toNumber(p.amount) - toNumber(p.processing_fee))}` +
-            ` · ${unitLabel.get(p.unit_id) ?? "unit"} · ` +
-            `${(p.received_at ?? p.created_at).slice(0, 10)}`,
-          amount: toNumber(p.amount) - toNumber(p.processing_fee),
-        }));
+        .map((p) => {
+          const date = (p.received_at ?? p.created_at).slice(0, 10);
+          return {
+            id: p.id,
+            kind: "payment" as const,
+            label:
+              `Payment ${formatMoney(toNumber(p.amount) - toNumber(p.processing_fee))}` +
+              ` · ${unitLabel.get(p.unit_id) ?? "unit"} · ` +
+              date,
+            amount: toNumber(p.amount) - toNumber(p.processing_fee),
+            earlier: monthGroup(date) === 1,
+          };
+        });
     }
     return [...expenses]
       .sort((a, b) => {
@@ -273,12 +277,16 @@ export default async function BankPage({
         if (dateA !== dateB) return dateA < dateB ? -1 : 1;
         return toNumber(a.amount) - toNumber(b.amount);
       })
-      .map((e) => ({
-        id: e.id,
-        kind: "entry" as const,
-        label: `Expense ${formatMoney(e.amount)} · ${e.memo} · ${e.created_at.slice(0, 10)}`,
-        amount: toNumber(e.amount),
-      }));
+      .map((e) => {
+        const date = e.created_at.slice(0, 10);
+        return {
+          id: e.id,
+          kind: "entry" as const,
+          label: `Expense ${formatMoney(e.amount)} · ${e.memo} · ${date}`,
+          amount: toNumber(e.amount),
+          earlier: monthGroup(date) === 1,
+        };
+      });
   };
 
   const importBound = importLines.bind(null, associationId);
