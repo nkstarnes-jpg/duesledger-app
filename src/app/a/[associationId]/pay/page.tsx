@@ -12,6 +12,7 @@ import type {
   UnitBalance,
 } from "@/lib/types";
 import { claimMyUnit, setAutopay, simulatePayment, startPayment } from "./actions";
+import AddToHomeScreen from "@/components/AddToHomeScreen";
 import YourAssociation from "./YourAssociation";
 
 interface ChargeWithOwed extends Charge {
@@ -29,6 +30,7 @@ export default async function PayPage({
     notice?: string;
     paid?: string;
     canceled?: string;
+    autopay?: string;
     fixture_payment?: string;
   }>;
 }) {
@@ -136,12 +138,27 @@ export default async function PayPage({
           Payment canceled — nothing was charged.
         </div>
       ) : null}
+      {sp.autopay === "on" ? (
+        <div className="notice info">
+          Thank you — your bank details are saved with Stripe. Autopay
+          turns on as soon as Stripe confirms them (usually a moment);
+          it will show as ON below.
+        </div>
+      ) : null}
+      {sp.autopay === "canceled" ? (
+        <div className="notice warn">
+          Autopay setup canceled — nothing was saved, and nothing will
+          be charged.
+        </div>
+      ) : null}
       {!onlineReady ? (
         <div className="notice warn">
           Online payment is not fully set up for this association yet.
           You can still pay by check — ask your board where to send it.
         </div>
       ) : null}
+
+      <AddToHomeScreen />
 
       {myOwners.length === 0 && unclaimed.length === 0 ? (
         <div className="card">
@@ -235,7 +252,7 @@ export default async function PayPage({
           const { data: myPaymentsData } = await supabase
             .from("payments")
             .select(
-              "id, association_id, unit_id, owner_id, charge_id, method, status, amount, processing_fee, fee_disclosed_at, stripe_payment_intent_id, stripe_connect_account_id, failure_code, failure_reason, received_at, created_at",
+              "id, association_id, unit_id, owner_id, charge_id, method, status, amount, processing_fee, fee_disclosed_at, stripe_payment_intent_id, stripe_connect_account_id, failure_code, failure_reason, is_autopay, received_at, created_at",
             )
             .eq("unit_id", owner.unit_id)
             .order("created_at", { ascending: false })
@@ -396,6 +413,25 @@ export default async function PayPage({
               )}
 
               <h3>Autopay</h3>
+              {(() => {
+                const failedAutopay = myPayments.find(
+                  (p) =>
+                    p.is_autopay &&
+                    (p.status === "failed" || p.status === "returned"),
+                );
+                return failedAutopay ? (
+                  <div className="notice warn">
+                    Your autopay payment of{" "}
+                    {formatMoney(failedAutopay.amount)} didn&rsquo;t go
+                    through
+                    {failedAutopay.failure_reason
+                      ? `: ${failedAutopay.failure_reason}`
+                      : "."}{" "}
+                    Your dues are still owed — you can pay above, and
+                    autopay will try again on the next due date.
+                  </div>
+                ) : null;
+              })()}
               {enrollment ? (
                 <>
                   <p className="muted">
@@ -453,10 +489,13 @@ export default async function PayPage({
                     </button>
                   </div>
                   <p className="small muted">
-                    Autopay charges the unit&rsquo;s balance each cycle plus
-                    Stripe&rsquo;s at-cost processing fee — the same fee shown
-                    on this page, never marked up. Pause or cancel any
-                    time.
+                    How autopay works: on each due date, we charge your
+                    bank account for what this unit owes — dues plus any
+                    late fee — plus Stripe&rsquo;s processing fee at
+                    cost (the same fee shown on this page, never marked
+                    up). We never charge more than you owe. Your bank
+                    details go to Stripe, not to us. You can pause or
+                    turn autopay off any time, right here.
                   </p>
                 </form>
               )}

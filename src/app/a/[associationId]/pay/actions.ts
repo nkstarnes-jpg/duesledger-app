@@ -10,7 +10,9 @@ import { getMembership } from "@/lib/associations";
 import { fixtureMode } from "@/lib/stripe/server";
 import {
   applyPaymentTransition,
+  createAutopaySetupSession,
   createCheckoutSessionForPayment,
+  ensureStripeCustomer,
 } from "@/lib/stripe/connect";
 import { quotePayment, type PayerMethod } from "@/lib/stripe/fees";
 import { toNumber } from "@/lib/format";
@@ -282,7 +284,7 @@ export async function setAutopay(associationId: string, formData: FormData) {
 
   const { data: ownerRow } = await supabase
     .from("owners")
-    .select("id")
+    .select("id, display_name, email")
     .eq("unit_id", unitId)
     .eq("portal_user_id", user.id)
     .is("ownership_end", null)
@@ -299,15 +301,51 @@ export async function setAutopay(associationId: string, formData: FormData) {
       back(associationId, "error", "Only the unit's owner can enroll in autopay.");
     }
     if (!fixtureMode()) {
-      // Live autopay needs the owner to enter bank details into a
-      // Stripe-hosted form (SetupIntent + Elements). That form is
-      // part of the Phase 4 owner portal; enrolling here with real
-      // keys is deliberately not faked.
-      back(
-        associationId,
-        "error",
-        "Autopay enrollment with a real bank account opens with the owner portal (Phase 4), where the secure Stripe bank form lives. Nothing was enrolled.",
+      // Live enrollment: the owner enters bank details on Stripe's
+      // own hosted page (a Checkout session in setup mode, on the
+      // association's connected account). We never see the numbers.
+      // The checkout.session.completed webhook writes the enrollment
+      // row when Stripe confirms the setup — consent_at is stamped
+      // there, at the moment the setup actually completes.
+      const { data: association } = await supabase
+        .from("associations")
+        .select("stripe_connect_account_id, stripe_onboarding_status, cards_enabled")
+        .eq("id", associationId)
+        .maybeSingle();
+      if (
+        !association?.stripe_connect_account_id ||
+        association.stripe_onboarding_status !== "active"
+      ) {
+        back(
+          associationId,
+          "error",
+          "Online payment is not fully set up for this association yet — the board needs to finish connecting Stripe before autopay can start.",
+        );
+      }
+      const customerId = await ensureStripeCustomer(
+        association.stripe_connect_account_id,
+        {
+          display_name: ownerRow.display_name as string,
+          email: (ownerRow.email as string | null) ?? null,
+        },
+        unitId,
       );
+      const session = await createAutopaySetupSession(
+        association.stripe_connect_account_id,
+        customerId,
+        {
+          associationId,
+          unitId,
+          ownerId: ownerRow.id as string,
+          method,
+          cardsEnabled: association.cards_enabled === true,
+        },
+        await baseUrl(),
+      );
+      if (!session.url) {
+        back(associationId, "error", "Stripe did not return a setup page.");
+      }
+      redirect(session.url);
     }
     const { error } = await supabase.from("autopay_enrollments").insert({
       association_id: associationId,
