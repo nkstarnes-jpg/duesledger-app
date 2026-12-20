@@ -131,7 +131,7 @@ function LandingPage() {
         <div className="lp-hero-inner">
           <div>
             <p className="lp-eyebrow">
-              For self-managed condo &amp; HOA boards · 25–60 units
+              For self-managed condo &amp; HOA boards
             </p>
             <h1 className="lp-h1">
               Collect dues online. Keep the funds separate. Stay ahead of the
