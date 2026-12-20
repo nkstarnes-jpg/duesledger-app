@@ -128,8 +128,8 @@ for (const f of migrationFiles) {
     record(`migration applies: ${f}`, false, String(e.message || e));
   }
 }
-check('questions migration present (28 total with Invites)',
-  migrationFiles.length === 28 &&
+check('questions migration present (29 total with Invites + Invite www)',
+  migrationFiles.length === 29 &&
     migrationFiles.includes('20261219000027_questions.sql'),
   `${migrationFiles.length} files`);
 

@@ -104,8 +104,8 @@ for (const f of migrationFiles) {
     record(`migration applies: ${f}`, false, String(e.message || e));
   }
 }
-check('step-ahead migration present (28 total with Questions + Invites)',
-  migrationFiles.length === 28 &&
+check('step-ahead migration present (29 total with Questions, Invites + Invite www)',
+  migrationFiles.length === 29 &&
     migrationFiles.includes('20261219000026_step_ahead_batch.sql'),
   `${migrationFiles.length} files`);
 

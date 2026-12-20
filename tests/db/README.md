@@ -151,4 +151,9 @@ touched. First proven 2026-12-20: 50/50 (28 migration records + seed
 + 21 checks), with all prior suites re-run green the same day
 (Phase 1 87, Phase 2 86, Phase 3 85, Phase 4 90, Phase 5 74,
 Stage 2 47, step-ahead 41, Questions 75, fees 13, year-end 9,
-static 39 — 696 checks total).
+static 39 — 696 checks total). Migration 29 (same day) pointed the
+invite email's human-facing links at www.duesledger.com per Nick's
+www rule; the Invites suite now pins the www body text (51 checks)
+and every suite re-ran green at 706 checks total (Phase 1 88,
+Phase 2 87, Phase 3 86, Phase 4 91, Phase 5 75, Stage 2 48,
+step-ahead 42, Questions 76, fees 13, year-end 9, static 40).
