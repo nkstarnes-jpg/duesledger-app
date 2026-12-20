@@ -128,8 +128,8 @@ const phase5MigrationFiles = [
   '20261218000017_phase5_functions.sql',
   '20261218000018_phase5_rls_close.sql',
 ];
-check('all 3 Phase 5 migrations present (21 total with Stage 2)',
-  migrationFiles.length === 21 &&
+check('all 3 Phase 5 migrations present (26 total with Stage 2)',
+  migrationFiles.length === 26 &&
     phase5MigrationFiles.every((f) => migrationFiles.includes(f)),
   `${migrationFiles.length} files`);
 
@@ -540,10 +540,10 @@ check('there is no comments table anywhere — announcements cannot grow a reply
 await asUser(C);
 const summary = (await one(
   `select public.get_owner_association_summary($1) as r`, [SEED_ASSOC])).r;
-check('owner summary: fund balances from the ledger; reserves 65.11% funded (Phase 3 study, January charges posted)',
-  Number(summary.funds.operating_balance) === 18920 &&
-    Number(summary.funds.reserve_balance) === 40170 &&
-    Number(summary.reserve.percent_funded) === 65.11 &&
+check('owner summary: fund balances are CASH (opening cash only — the January charges are billed, not collected); reserves 61.99% funded',
+  Number(summary.funds.operating_balance) === 12840 &&
+    Number(summary.funds.reserve_balance) === 38250 &&
+    Number(summary.reserve.percent_funded) === 61.99 &&
     Number(summary.reserve.required_total) === 61700,
   JSON.stringify(summary.funds) + ' ' + JSON.stringify(summary.reserve));
 check('owner summary: the annual budget is the live schedules annualized ($250 x 12 x 32 = $96,000)',

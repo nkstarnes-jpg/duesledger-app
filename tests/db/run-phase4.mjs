@@ -124,8 +124,8 @@ const phase4MigrationFiles = [
   '20261218000014_phase4_functions.sql',
   '20261218000015_phase4_rls_close.sql',
 ];
-check('all 3 Phase 4 migrations present (21 total with Phase 5 + Stage 2)',
-  migrationFiles.length === 21 &&
+check('all 3 Phase 4 migrations present (26 total with Phase 5 + Stage 2)',
+  migrationFiles.length === 26 &&
     phase4MigrationFiles.every((f) => migrationFiles.includes(f)),
   `${migrationFiles.length} files`);
 
@@ -443,6 +443,28 @@ await expectRefused('no ballots are accepted after the vote closes',
   /not open/,
   () => q(`select public.cast_ballot($1, $2, 'Yes')`, [vote1, unit2]));
 
+// Migration 22: the description and closed_at columns the Phase 4
+// code was written against (the live table was missing both, and
+// creating a poll failed with a schema-cache error).
+await asUser(A);
+const vote3 = (await one(
+  `insert into public.votes
+     (association_id, question, description, options, created_by_user_id)
+   values ($1, 'Repave the lot in spring?', 'The bid from SealCo is good through March.',
+           '["Yes","No"]'::jsonb, $2)
+   returning id, description`, [SEED_ASSOC, A]));
+check('a vote carries its details (description) — migration 22 column',
+  vote3.description === 'The bid from SealCo is good through March.',
+  JSON.stringify(vote3));
+await q(`update public.votes
+            set status = 'closed', closed_at = now()
+          where id = $1`, [vote3.id]);
+const vote3Closed = await one(
+  `select closed_at is not null as stamped from public.votes where id = $1`,
+  [vote3.id]);
+check('closing a vote stamps closed_at — migration 22 column',
+  vote3Closed.stamped === true, JSON.stringify(vote3Closed));
+
 // ------------------------------------------- expenses ---------------------
 await asUser(A);
 const opBefore = await ledgerSum(SEED_OP_FUND);
@@ -575,6 +597,17 @@ check('the check payment keeps its number on the record (check #1042); the elect
   checkRow.m === 'check' && checkRow.check_number === '1042' &&
     checkRow.s === 'succeeded' && elecRow.check_number === null,
   JSON.stringify(checkRow));
+const checkMemos = await q(
+  `select memo from public.ledger_entries
+    where source_type = 'payment' and source_id = $1`, [checkPay.payment_id]);
+const elecMemos = await q(
+  `select memo from public.ledger_entries
+    where source_type = 'payment' and source_id = $1`, [elecPay]);
+check('the treasurer\'s memo rides into the ledger entries (migration 22); the electronic payment\'s entries carry none',
+  checkMemos.length > 0 &&
+    checkMemos.every((r) => r.memo.includes('Check received at the annual meeting')) &&
+    elecMemos.every((r) => !r.memo.includes('annual meeting')),
+  JSON.stringify(checkMemos.map((r) => r.memo)));
 
 // --------------------------------- close association ----------------------
 // Give B's association a lived-in set of books first: G claims the

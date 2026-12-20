@@ -115,8 +115,8 @@ const phase3MigrationFiles = [
   '20261218000011_phase3_functions.sql',
   '20261218000012_phase3_rls.sql',
 ];
-check('all 3 Phase 3 migrations present (21 total with Phases 4–5 + Stage 2)',
-  migrationFiles.length === 21 &&
+check('all 3 Phase 3 migrations present (26 total with Phases 4–5 + Stage 2)',
+  migrationFiles.length === 26 &&
     phase3MigrationFiles.every((f) => migrationFiles.includes(f)),
   `${migrationFiles.length} files`);
 
@@ -553,6 +553,160 @@ await expectRefused('an owner cannot create a reserve study',
   () => q(`insert into public.reserve_studies
      (association_id, study_type, study_date)
      values ($1, 'traditional', '2026-01-01')`, [SEED_ASSOC]));
+
+// --------------------------- bank batch matching (migration 25) -----------
+// February: five more owners pay their $250 dues. The bank bundles
+// three of the checks into ONE $750 deposit line — the case the old
+// one-line-one-payment model could never explain.
+await asUser(A);
+const genFeb = (await one(
+  `select public.generate_charges($1, '2026-02') as r`, [SEED_ASSOC])).r;
+check('February charges generated (32 x $250)',
+  genFeb.created === 32, JSON.stringify(genFeb));
+
+async function febPayment(unitLabel, piRef) {
+  const u = await unitId(unitLabel);
+  const o = await ownerId(u);
+  const ch = (await one(
+    `select id from public.charges where unit_id = $1 and period = '2026-02'`,
+    [u])).id;
+  await asService();
+  const pid = (await one(
+    `insert into public.payments
+       (association_id, unit_id, owner_id, charge_id, method,
+        stripe_payment_intent_id, stripe_connect_account_id, amount,
+        processing_fee, fee_disclosed_at, status)
+     values ($1, $2, $3, $4, 'ach', $5, 'acct_test_sunset',
+             250.00, 0, now(), 'pending') returning id`,
+    [SEED_ASSOC, u, o, ch, piRef])).id;
+  await q(`select public.apply_payment_transition($1, 'processing', null, null, null)`, [pid]);
+  await q(`select public.apply_payment_transition($1, 'succeeded', null, null, null)`, [pid]);
+  await asUser(A);
+  return pid;
+}
+const bp1 = await febPayment('Unit 2', 'pi_phase3_batch1');
+const bp2 = await febPayment('Unit 3', 'pi_phase3_batch2');
+const bp3 = await febPayment('Unit 4', 'pi_phase3_batch3');
+const bp4 = await febPayment('Unit 5', 'pi_phase3_batch4');
+const bp5 = await febPayment('Unit 6', 'pi_phase3_batch5');
+
+const impFeb = (await one(
+  `select public.import_bank_lines($1, 'february-statement.csv', $2::jsonb) as r`,
+  [SEED_ASSOC, JSON.stringify([
+    { posted_date: today, description: 'BUNDLED CHECK DEPOSIT', amount: 750.00 },
+    { posted_date: today, description: 'SECOND DEPOSIT', amount: 500.00 },
+  ])])).r;
+check('February statement import: the bundled $750 line and a $500 line',
+  impFeb.lines_imported === 2, JSON.stringify(impFeb));
+const bundleLine = (await one(
+  `select id from public.bank_statement_lines
+    where association_id = $1 and description = 'BUNDLED CHECK DEPOSIT'`,
+  [SEED_ASSOC])).id;
+const secondLine = (await one(
+  `select id from public.bank_statement_lines
+    where association_id = $1 and description = 'SECOND DEPOSIT'`,
+  [SEED_ASSOC])).id;
+const lineState = async (lineId) => (await one(
+  `select match_state, matched_amount::text as matched
+     from public.bank_statement_line_states where line_id = $1`, [lineId]));
+
+const addBundle = (await one(
+  `select public.add_bank_line_matches($1, $2::uuid[], $3::uuid[]) as r`,
+  [bundleLine, [bp1, bp2, bp3], []])).r;
+const bundleState = await lineState(bundleLine);
+check('one line matched to 3 payments summing exactly reads as matched',
+  addBundle.added === 3 && addBundle.state === 'matched' &&
+    bundleState.match_state === 'matched' && bundleState.matched === '750.00',
+  `rpc=${JSON.stringify(addBundle)} view=${JSON.stringify(bundleState)}`);
+
+const addPartial = (await one(
+  `select public.add_bank_line_matches($1, $2::uuid[], $3::uuid[]) as r`,
+  [secondLine, [bp4], []])).r;
+const partialState = await lineState(secondLine);
+check('a partial sum reads as partly matched ($250 of $500)',
+  addPartial.state === 'partly_matched' &&
+    partialState.match_state === 'partly_matched' &&
+    partialState.matched === '250.00',
+  `rpc=${JSON.stringify(addPartial)} view=${JSON.stringify(partialState)}`);
+
+await expectRefused('the same payment cannot be matched to two lines',
+  /already matched/,
+  () => q(`select public.add_bank_line_matches($1, $2::uuid[], $3::uuid[])`,
+    [secondLine, [bp1], []]));
+
+const bundleMatchIds = await q(
+  `select id from public.bank_statement_line_matches
+    where statement_line_id = $1 and payment_id = $2`, [bundleLine, bp2]);
+await q('select public.remove_bank_line_match($1)', [bundleMatchIds[0].id]);
+const afterRemove = await lineState(bundleLine);
+check('removing one match drops the line back to partly matched ($500 of $750)',
+  afterRemove.match_state === 'partly_matched' && afterRemove.matched === '500.00',
+  JSON.stringify(afterRemove));
+await q(`select public.add_bank_line_matches($1, $2::uuid[], $3::uuid[])`,
+  [bundleLine, [bp2], []]);
+const restored = await lineState(bundleLine);
+check('re-adding the removed match restores the full match',
+  restored.match_state === 'matched' && restored.matched === '750.00',
+  JSON.stringify(restored));
+
+// Backfill: plant a match the OLD way (ids stored on the line, the
+// pre-25 shape) and prove the migration's converter turns it into a
+// match row — and that running it again converts nothing twice.
+await asService();
+const legacyLine = (await one(
+  `insert into public.bank_statement_lines
+     (association_id, posted_date, description, amount, status,
+      match_method, matched_payment_id, matched_at)
+   values ($1, $2, 'LEGACY PAYOUT', 250.00, 'matched', 'manual', $3, now())
+   returning id`, [SEED_ASSOC, today, bp5])).id;
+const converted1 = (await one('select public.backfill_bank_line_matches() as n')).n;
+const converted2 = (await one('select public.backfill_bank_line_matches() as n')).n;
+await asUser(A);
+const legacyState = await lineState(legacyLine);
+const legacyRows = (await one(
+  `select count(*)::int as n from public.bank_statement_line_matches
+    where statement_line_id = $1 and payment_id = $2`, [legacyLine, bp5])).n;
+check('backfill converts a pre-existing 1:1 match and is idempotent',
+  converted1 === 1 && converted2 === 0 && legacyRows === 1 &&
+    legacyState.match_state === 'matched',
+  `first=${converted1} second=${converted2} rows=${legacyRows} state=${JSON.stringify(legacyState)}`);
+// The planted legacy columns are history now; clear them the way the
+// migration itself did so nothing downstream trips on the old shape.
+await asService();
+await q(`update public.bank_statement_lines
+         set status = 'unmatched', match_method = null,
+             matched_payment_id = null, matched_ledger_entry_id = null,
+             matched_at = null
+         where id = $1`, [legacyLine]);
+await asUser(A);
+
+// The whole picture through a reconciliation run: January's 3 matched
+// + 1 set aside, the bundle and the legacy line matched, the second
+// deposit still partly explained — and every February payment claimed.
+const run3 = (await one(
+  'select public.run_bank_reconciliation($1) as r', [SEED_ASSOC])).r;
+check('reconciliation counts derived states (5 matched, 1 set aside, 1 partly = unexplained)',
+  run3.status === 'mismatch' && run3.lines_matched === 5 &&
+    run3.lines_ignored === 1 && run3.lines_unmatched === 1 &&
+    run3.unmatched_lines.length === 1 &&
+    Number(run3.unmatched_lines[0].matched_amount) === 250 &&
+    run3.unclaimed_ledger_items.length === 0,
+  JSON.stringify({ status: run3.status, matched: run3.lines_matched,
+    unmatched: run3.lines_unmatched,
+    first: run3.unmatched_lines[0] ?? null,
+    unclaimed: run3.unclaimed_ledger_items.length }));
+
+await asUser(C);
+const cStates = await q(
+  'select line_id from public.bank_statement_line_states where association_id = $1',
+  [SEED_ASSOC]);
+const cMatches = await q(
+  'select id from public.bank_statement_line_matches where association_id = $1',
+  [SEED_ASSOC]);
+check('an owner sees no line states and no matches (bookkeeper-only)',
+  cStates.length === 0 && cMatches.length === 0,
+  `states=${cStates.length} matches=${cMatches.length}`);
+await asUser(A);
 
 // ---------------------------------------------------------------- summary -
 const failed = results.filter((r) => !r.pass);

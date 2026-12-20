@@ -113,8 +113,8 @@ const phase2MigrationFiles = [
   '20261218000008_payment_functions.sql',
   '20261218000009_payments_rls.sql',
 ];
-check('all 3 Phase 2 migrations present (21 total with Phases 3–5 + Stage 2)',
-  migrationFiles.length === 21 &&
+check('all 3 Phase 2 migrations present (26 total with Phases 3–5 + Stage 2)',
+  migrationFiles.length === 26 &&
     phase2MigrationFiles.every((f) => migrationFiles.includes(f)),
   `${migrationFiles.length} files`);
 
@@ -660,6 +660,178 @@ check('overpayment posts as unapplied credit to operating (unit balance -$100)',
   overpay.posting.unapplied === 100 &&
     (await unitBalance(cUnit)) === '-100.00',
   `posting=${JSON.stringify(overpay.posting)} balance=${await unitBalance(cUnit)}`);
+
+// ------------------------------------- assoc D: the Dues headline ---------
+// The Dues page headline ("$X still owed across N charges") is computed
+// in the app as, per charge: amount + late fees − payments applied,
+// counting only charges whose balance is above zero — where "applied"
+// is the charge's succeeded allocations PLUS the unapplied remainder
+// of any payment aimed at that charge (a dues+fee payment allocates
+// only up to the dues; the fee part lands as the unit's credit, but it
+// was paid against this charge). This is that exact formula in SQL,
+// exercised against a two-unit association so the headline can be
+// checked against the books themselves.
+await asUser(B);
+const assocD = (await one(
+  `select public.create_association('D Palms Inc', 'D Palms', 'condo',
+     '9 D Way', 'Tampa', 'FL', '33602', 1) as id`)).id;
+const dUnitIds = [];
+for (const label of ['D1', 'D2']) {
+  const u = (await one(
+    `insert into public.units (association_id, unit_label) values ($1, $2) returning id`,
+    [assocD, label])).id;
+  await q(`insert into public.owners (association_id, unit_id, display_name, email)
+           values ($1, $2, $3, $4)`,
+    [assocD, u, `Owner ${label}`, `${label.toLowerCase()}@example.com`]);
+  dUnitIds.push(u);
+}
+await q(`insert into public.dues_schedules
+  (association_id, name, amount_per_unit, cadence, operating_portion,
+   reserve_portion, effective_from, late_fee_rule)
+  values ($1, 'D monthly', 100.00, 'monthly', 80.00, 20.00, '2026-01-01',
+          '{"grace_days": 10, "fee_type": "flat", "fee_amount": 25}'::jsonb)`,
+  [assocD]);
+await q(`select public.generate_charges($1, '2026-01')`, [assocD]);
+await q(`select public.apply_late_fees($1)`, [assocD]);
+
+const HEADLINE_SQL = `
+  select coalesce(sum(bal), 0)::text as total, count(*)::int as n
+  from (
+    select c.amount
+      + coalesce((select sum(le.amount) from public.ledger_entries le
+                   where le.source_type = 'charge'
+                     and le.entry_type = 'late_fee'
+                     and le.source_id = c.id), 0)
+      - coalesce((select sum(pa.amount) from public.payment_allocations pa
+                   join public.payments p on p.id = pa.payment_id
+                   where pa.charge_id = c.id and p.status = 'succeeded'), 0)
+      - coalesce((select sum((p.amount - p.processing_fee) - coalesce(
+                    (select sum(pa2.amount) from public.payment_allocations pa2
+                      where pa2.payment_id = p.id), 0))
+                  from public.payments p
+                  where p.charge_id = c.id and p.status = 'succeeded'), 0)
+      as bal
+    from public.charges c
+    where c.association_id = $1
+  ) s
+  where bal > 0`;
+const headline = () => one(HEADLINE_SQL, [assocD]);
+const dCharge1 = await chargeFor(dUnitIds[0], '2026-01');
+
+const h0 = await headline();
+check('dues headline: two $100 charges with $25 fees = $250.00 across 2 charges',
+  h0.total === '250.00' && h0.n === 2, JSON.stringify(h0));
+
+await asUser(B);
+await q(`select public.record_manual_payment($1, $2, $3, 'check', 50.00)`,
+  [assocD, dUnitIds[0], dCharge1.id]);
+const h1 = await headline();
+check('dues headline: a $50 partial payment drops it to $200.00, still 2 charges',
+  h1.total === '200.00' && h1.n === 2, JSON.stringify(h1));
+
+await q(`select public.record_manual_payment($1, $2, $3, 'check', 75.00)`,
+  [assocD, dUnitIds[0], dCharge1.id]);
+const h2 = await headline();
+check('dues headline: paying dues + fee in full ($75 more) leaves $125.00 across 1 charge',
+  h2.total === '125.00' && h2.n === 1, JSON.stringify(h2));
+check('dues headline agrees with the books: the settled unit balance is $0',
+  (await unitBalance(dUnitIds[0])) === '0.00',
+  `unit balance=${await unitBalance(dUnitIds[0])}`);
+
+// ------------------------------------- cash balances (migration 24) ------
+// Board-facing fund figures are CASH (fund_cash_balances): money that
+// actually arrived minus money that actually went out. A charge is a
+// bill, not money; a late fee is a bigger bill, not money. Two fresh
+// one-unit associations prove the rule end to end, against the accrual
+// book view (fund_balances), which keeps the billed picture.
+const cashOf = async (assocId, fundType) => (await one(
+  `select balance::text as bal from public.fund_cash_balances
+    where association_id = $1 and fund_type = $2 and parent_fund_id is null`,
+  [assocId, fundType])).bal;
+const bookOf = async (assocId, fundType) => (await one(
+  `select balance::text as bal from public.fund_balances
+    where association_id = $1 and fund_type = $2 and parent_fund_id is null`,
+  [assocId, fundType])).bal;
+
+await asUser(B);
+const assocE = (await one(
+  `select public.create_association('E Palms Inc', 'E Palms', 'condo',
+     '5 E Way', 'Tampa', 'FL', '33602', 1) as id`)).id;
+const eUnit = (await one(
+  `insert into public.units (association_id, unit_label) values ($1, 'E1') returning id`,
+  [assocE])).id;
+await q(`insert into public.owners (association_id, unit_id, display_name, email)
+         values ($1, $2, 'Owner E1', 'e1@example.com')`, [assocE, eUnit]);
+await q(`insert into public.dues_schedules
+  (association_id, name, amount_per_unit, cadence, operating_portion,
+   reserve_portion, effective_from, late_fee_rule)
+  values ($1, 'E monthly', 100.00, 'monthly', 100.00, 0.00, '2026-01-01',
+          '{}'::jsonb)`,
+  [assocE]);
+const eOpFund = (await one(
+  `select id from public.funds
+    where association_id = $1 and fund_type = 'operating'
+      and parent_fund_id is null`, [assocE])).id;
+await q(`select public.generate_charges($1, '2026-01')`, [assocE]);
+const eCharge = await chargeFor(eUnit, '2026-01');
+check('cash: a $100 charge moves no cash (cash $0; the book view shows the $100 billed)',
+  (await cashOf(assocE, 'operating')) === '0.00' &&
+    (await bookOf(assocE, 'operating')) === '100.00',
+  `cash=${await cashOf(assocE, 'operating')} book=${await bookOf(assocE, 'operating')}`);
+
+await asUser(B);
+await q(`select public.record_manual_payment($1, $2, $3, 'check', 100.00)`,
+  [assocE, eUnit, eCharge.id]);
+check('cash: paying the $100 puts $100 in the bank (cash $100)',
+  (await cashOf(assocE, 'operating')) === '100.00',
+  `cash=${await cashOf(assocE, 'operating')}`);
+
+await q(`select public.record_expense($1, $2, 40.00, 'repairs', 'Vendor')`,
+  [assocE, eOpFund]);
+check('cash: spending $40 leaves $60 cash (book balance is -$40: billed $100, paid $100, spent $40)',
+  (await cashOf(assocE, 'operating')) === '60.00' &&
+    (await bookOf(assocE, 'operating')) === '-40.00',
+  `cash=${await cashOf(assocE, 'operating')} book=${await bookOf(assocE, 'operating')}`);
+
+await asUser(B);
+const assocF = (await one(
+  `select public.create_association('F Palms Inc', 'F Palms', 'condo',
+     '3 F Way', 'Tampa', 'FL', '33602', 1) as id`)).id;
+const fUnit = (await one(
+  `insert into public.units (association_id, unit_label) values ($1, 'F1') returning id`,
+  [assocF])).id;
+await q(`insert into public.owners (association_id, unit_id, display_name, email)
+         values ($1, $2, 'Owner F1', 'f1@example.com')`, [assocF, fUnit]);
+await q(`insert into public.dues_schedules
+  (association_id, name, amount_per_unit, cadence, operating_portion,
+   reserve_portion, effective_from, late_fee_rule)
+  values ($1, 'F monthly', 100.00, 'monthly', 100.00, 0.00, '2026-01-01',
+          '{"grace_days": 10, "fee_type": "flat", "fee_amount": 25}'::jsonb)`,
+  [assocF]);
+await q(`select public.generate_charges($1, $2)`, [assocF, lastPeriod]);
+const fCharge = await chargeFor(fUnit, lastPeriod);
+const fPay = (await one(
+  `select public.record_manual_payment($1, $2, $3, 'check', 100.00) as r`,
+  [assocF, fUnit, fCharge.id])).r;
+check('cash: the second association also reaches $100 cash once paid',
+  (await cashOf(assocF, 'operating')) === '100.00',
+  `cash=${await cashOf(assocF, 'operating')}`);
+
+const fReversed = await transition(fPay.payment_id, 'returned');
+check('cash: reversing the payment takes the cash back out (cash $0, charge owed again)',
+  fReversed.applied === true &&
+    (await cashOf(assocF, 'operating')) === '0.00' &&
+    (await chargeStatus(fCharge.id)) === 'open',
+  `cash=${await cashOf(assocF, 'operating')} charge=${await chargeStatus(fCharge.id)}`);
+
+await asUser(B);
+const fFees = (await one(
+  `select public.apply_late_fees($1) as r`, [assocF])).r;
+check('cash: a $25 late fee posts but moves no cash (cash still $0; the unit owes $125)',
+  fFees.fees_posted === 1 &&
+    (await cashOf(assocF, 'operating')) === '0.00' &&
+    (await unitBalance(fUnit)) === '125.00',
+  `fees=${JSON.stringify(fFees)} cash=${await cashOf(assocF, 'operating')} owed=${await unitBalance(fUnit)}`);
 
 // ---------------------------------------------------------------- done ----
 const failed = results.filter((r) => !r.pass);

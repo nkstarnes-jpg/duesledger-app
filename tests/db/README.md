@@ -101,3 +101,16 @@ after the Stage 2 migrations landed: Phase 1 67/67, Phase 2 69/69,
 Phase 3 68/68, Phase 4 80/80, Phase 5 67/67, Stage 2 40/40, fees
 13/13. (Prior totals grew by exactly the three new migration-apply
 records; every original check is unchanged and passing.)
+
+`run-step-ahead.mjs` (`npm run test:stepahead`) proves the Dec 19, 2026
+step-ahead batch's database rules: owners.paper_only (exists, defaults
+false, board-writable through the owners RLS the print pack rides on),
+and the autopay double-charge guard — the runner's per-charge insert
+pattern run twice against one charge is refused while the first
+payment is pending, processing, or succeeded; a failed attempt frees
+the charge for a retry; manual payments and other charges are never
+blocked; and a second ACTIVE enrollment per unit is refused. First
+proven 2026-12-19: 39/39 (26 migration records + seed + 12 checks),
+with all prior suites re-run green the same night (Phase 1 85,
+Phase 2 84, Phase 3 83, Phase 4 88, Phase 5 72, Stage 2 45, fees 13,
+static 19 — 528 checks total).
