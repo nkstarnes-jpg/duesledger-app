@@ -1,66 +1,58 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import {
+  useHomeScreenInstall,
+  type HomeScreenMode,
+} from "./useHomeScreenInstall";
 
 // "Put DuesLedger on your home screen" — a real button, not a quiet
-// hint (Nick's ruling, Dec 19, 2026). Behavior by platform:
-//   * Android / Chrome: captures beforeinstallprompt and the tap
-//     runs the browser's own one-tap install.
-//   * iPhone / Safari: Apple offers no one-tap path, so the tap
-//     opens a short two-step guide (Share → Add to Home Screen).
-//   * Desktop or anything else: the tap shows the plain explanation.
-// Hidden when the app is already running installed (standalone), and
-// dismissible — the choice is remembered in this browser only.
+// hint (Nick's ruling, Dec 19, 2026). The install logic lives in
+// useHomeScreenInstall, shared with the footer link.
+// Placement (Nick's ruling, Dec 20, 2026): the card always sits
+// BELOW the main action — under the pay card on the owner pay page,
+// under the receipt confirmation right after a payment, and at the
+// bottom of board Home below the fund balances. First thing on
+// screen is the money and the action the user came for.
+// Hidden when the app is already running installed (standalone),
+// and dismissible — the choice is remembered in this browser only;
+// the small footer link remains as the way back.
 
-interface InstallPromptEvent extends Event {
-  prompt: () => Promise<void>;
-  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
+export function HomeScreenGuide({ mode }: { mode: HomeScreenMode }) {
+  if (mode === "ios") {
+    return (
+      <ol className="small" style={{ marginBottom: 0 }}>
+        <li>
+          Tap the <strong>Share</strong> button at the bottom of
+          Safari (the square with an arrow pointing up).
+        </li>
+        <li>
+          Tap <strong>Add to Home Screen</strong>, then{" "}
+          <strong>Add</strong>. The DuesLedger icon lands on your
+          home screen.
+        </li>
+      </ol>
+    );
+  }
+  return (
+    <p className="small muted" style={{ marginBottom: 0 }}>
+      In your browser&rsquo;s menu, choose{" "}
+      <strong>Install app</strong> or{" "}
+      <strong>Add to Home screen</strong>. The DuesLedger icon
+      lands on your home screen and opens like an app.
+    </p>
+  );
 }
 
-const DISMISS_KEY = "duesledger-homescreen-dismissed";
-
-type Mode = "install" | "ios" | "guide" | null;
-
 export default function AddToHomeScreen() {
-  const [mode, setMode] = useState<Mode>(null);
-  const [deferred, setDeferred] = useState<InstallPromptEvent | null>(null);
+  const { mode, dismissed, standalone, dismiss, activate } =
+    useHomeScreenInstall();
   const [showGuide, setShowGuide] = useState(false);
-  const [dismissed, setDismissed] = useState(true);
 
-  useEffect(() => {
-    if (window.matchMedia("(display-mode: standalone)").matches) return;
-    if (localStorage.getItem(DISMISS_KEY) === "1") return;
-    setDismissed(false);
-
-    const ua = window.navigator.userAgent;
-    const isIos = /iphone|ipad|ipod/i.test(ua);
-    setMode(isIos ? "ios" : "guide");
-
-    const onPrompt = (e: Event) => {
-      e.preventDefault();
-      setDeferred(e as InstallPromptEvent);
-      setMode("install");
-    };
-    window.addEventListener("beforeinstallprompt", onPrompt);
-    return () => window.removeEventListener("beforeinstallprompt", onPrompt);
-  }, []);
-
-  if (dismissed || mode === null) return null;
-
-  const dismiss = () => {
-    localStorage.setItem(DISMISS_KEY, "1");
-    setDismissed(true);
-  };
+  if (standalone || dismissed || mode === null) return null;
 
   const onTap = async () => {
-    if (mode === "install" && deferred) {
-      await deferred.prompt();
-      const choice = await deferred.userChoice;
-      if (choice.outcome === "accepted") dismiss();
-      setDeferred(null);
-      return;
-    }
-    setShowGuide((v) => !v);
+    if ((await activate()) === "guide") setShowGuide((v) => !v);
   };
 
   return (
@@ -83,28 +75,7 @@ export default function AddToHomeScreen() {
           Not now
         </button>
       </div>
-      {showGuide ? (
-        mode === "ios" ? (
-          <ol className="small" style={{ marginBottom: 0 }}>
-            <li>
-              Tap the <strong>Share</strong> button at the bottom of
-              Safari (the square with an arrow pointing up).
-            </li>
-            <li>
-              Tap <strong>Add to Home Screen</strong>, then{" "}
-              <strong>Add</strong>. The DuesLedger icon lands on your
-              home screen.
-            </li>
-          </ol>
-        ) : (
-          <p className="small muted" style={{ marginBottom: 0 }}>
-            In your browser&rsquo;s menu, choose{" "}
-            <strong>Install app</strong> or{" "}
-            <strong>Add to Home screen</strong>. The DuesLedger icon
-            lands on your home screen and opens like an app.
-          </p>
-        )
-      ) : null}
+      {showGuide ? <HomeScreenGuide mode={mode} /> : null}
     </div>
   );
 }
