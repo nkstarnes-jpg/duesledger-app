@@ -49,8 +49,8 @@ export default function SignupPage() {
       <div className="card">
         <h2>Sign up</h2>
         <p className="muted">
-          Founding pilot: free setup and spreadsheet import — we move your
-          owner list and opening balances in for you.
+          Free setup and spreadsheet import — we move your owner list and
+          opening balances in for you.
         </p>
         {error ? <div className="notice error">{error}</div> : null}
         {notice ? <div className="notice info">{notice}</div> : null}
