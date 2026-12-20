@@ -294,6 +294,61 @@ check(
   "no key in code; the drain is a no-op until RESEND_API_KEY exists",
 );
 
+// ------------------------------------------------------- SEO batch --
+// Static proof for the Dec 20, 2026 SEO pass: per-page metadata,
+// Open Graph defaults + image, JSON-LD, the § 718.111(12)(g)
+// citation on the homepage, the records-page FAQ, sitemap
+// lastModified, and the /associations/ robots disallow.
+
+check(
+  "root layout sets metadataBase, a title template, and OG/Twitter defaults with the OG image",
+  read("src/app/layout.tsx").includes("metadataBase") &&
+    read("src/app/layout.tsx").includes('template: "%s — DuesLedger"') &&
+    read("src/app/layout.tsx").includes("/og-image.png") &&
+    read("src/app/layout.tsx").includes("summary_large_image") &&
+    existsSync(join(appRoot, "public/og-image.png")),
+  "public/og-image.png is the 1200x630 navy DL card built from icon-512.png",
+);
+
+check(
+  "homepage carries its own metadata, the § 718.111(12)(g) citation, and Organization + SoftwareApplication JSON-LD",
+  landing.includes("Self-Managed Condo and HOA Boards") &&
+    landing.includes("718.111(12)(g)") &&
+    landing.includes("application/ld+json") &&
+    landing.includes('"SoftwareApplication"') &&
+    landing.includes('"Organization"') &&
+    landing.includes('price: "39"'),
+  "title/description are the landing page's own; JSON-LD price matches the $39 on the page",
+);
+
+check(
+  "demo page carries its own title and description",
+  demo.includes("See DuesLedger Running — Live Demo") &&
+    demo.includes("no sign-up needed"),
+  "the demo no longer shares the bare global title/description",
+);
+
+const recordsSrc = read("src/app/florida-records/page.tsx");
+check(
+  "florida-records page: statute in title + lede, requirements, consequences, HOA scope note, and FAQ with matching JSON-LD",
+  recordsSrc.includes("Florida Condo Records — The § 718.111(12)(g) Checklist") &&
+    recordsSrc.includes("the list in\n          § 718.111(12)(g), Florida Statutes") &&
+    recordsSrc.includes("A protected section, owners only") &&
+    recordsSrc.includes("718.111(12)(c)") &&
+    recordsSrc.includes("718.111(12)(g)4.") &&
+    recordsSrc.includes("chapter 720") &&
+    recordsSrc.includes('"FAQPage"') &&
+    recordsSrc.includes("FAQS.map"),
+  "FAQ visible text and FAQPage JSON-LD render from the same FAQS list",
+);
+
+check(
+  "sitemap stamps lastModified on the three content pages; robots keeps the app areas out",
+  read("src/app/sitemap.ts").includes("lastModified: now") &&
+    read("src/app/robots.ts").includes('"/associations/"'),
+  "lastModified = build-time date for /, /demo, /florida-records",
+);
+
 const failed = results.filter((r) => !r.pass);
 console.log(
   `\n${results.length - failed.length}/${results.length} checks passed` +
