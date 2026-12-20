@@ -225,6 +225,20 @@ export default async function BankPage({
     if (!e) return "Expense (no longer on the recent list)";
     return `Expense ${formatMoney(e.amount)} · ${e.memo} · ${e.created_at.slice(0, 10)}`;
   };
+  // Display order only, for the already-matched list inside the
+  // <details> collapse: natural unit order (1, 2, 3 … not 1, 10, 11),
+  // the same order the candidates below use. Expense matches carry
+  // no unit label and keep their relative order. Matching itself —
+  // what is claimed by what — is untouched.
+  const matchUnitLabel = (m: BankStatementLineMatch): string => {
+    if (!m.payment_id) return "";
+    const p = paymentById.get(m.payment_id);
+    return p ? (unitLabel.get(p.unit_id) ?? "") : "";
+  };
+  const sortedLineMatches = (ms: BankStatementLineMatch[]) =>
+    [...ms].sort((a, b) =>
+      naturalUnitCompare(matchUnitLabel(a), matchUnitLabel(b)),
+    );
   // Order only — who is eligible never changes here. The line&rsquo;s
   // own month comes first (a December deposit is almost always
   // December checks); within a group, payments run in natural unit
@@ -523,7 +537,7 @@ export default async function BankPage({
                             {lineMatches.length > 0 ? (
                               <details open={lineMatches.length <= 3}>
                                 <summary>{matchSummary}</summary>
-                                {lineMatches.map((m) => (
+                                {sortedLineMatches(lineMatches).map((m) => (
                                   <form key={m.id} action={removeMatchBound}>
                                     <span className="small">
                                       {matchLabel(m)}
