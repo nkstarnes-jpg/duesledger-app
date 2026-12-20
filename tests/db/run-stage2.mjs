@@ -115,8 +115,8 @@ const billingMigrationFiles = [
   '20261218000020_billing_functions.sql',
   '20261218000021_billing_rls.sql',
 ];
-check('all 3 Stage 2 billing migrations present (27 total with Questions)',
-  migrationFiles.length === 27 &&
+check('all 3 Stage 2 billing migrations present (28 total with Questions + Invites)',
+  migrationFiles.length === 28 &&
     billingMigrationFiles.every((f) => migrationFiles.includes(f)),
   `${migrationFiles.length} files`);
 
