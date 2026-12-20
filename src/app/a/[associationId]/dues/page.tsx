@@ -4,6 +4,7 @@ import { getBoardMembership } from "@/lib/associations";
 import { ensureCurrentPeriodCharges, getChargeBalances } from "@/lib/charges";
 import { formatMoney } from "@/lib/format";
 import type { Charge, DuesSchedule, Unit } from "@/lib/types";
+import Link from "next/link";
 import { createSchedule, generateCharges } from "./actions";
 import DuesScheduleForm from "./DuesScheduleForm";
 
@@ -143,6 +144,21 @@ export default async function DuesPage({
 
         <h3>Add a schedule</h3>
         <DuesScheduleForm action={createScheduleBound} />
+      </div>
+
+      <div className="card">
+        <h2>Owners without email</h2>
+        <p className="muted">
+          Some owners don&rsquo;t use email — reminders can&rsquo;t reach
+          them. Flag them <strong>“No email — paper only”</strong> on the
+          People page, and their statements print here in one batch,
+          ready for envelopes.
+        </p>
+        <div className="btn-row">
+          <Link className="btn secondary" href={`/a/${associationId}/print-pack`}>
+            Print pack for owners without email
+          </Link>
+        </div>
       </div>
 
       <div className="card">
