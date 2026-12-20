@@ -87,6 +87,123 @@ check(
   "idempotent: close + rebuild through the sanctioned paths",
 );
 
+
+// ------------------------------------------------------- step-ahead batch --
+// Static proof for the Dec 19, 2026 step-ahead batch: the PWA
+// manifest + home-screen button, the autopay cron route and its
+// secret check, the Florida records self-audit page, the print pack,
+// the year-end packet, and the homepage true-cost comparison with
+// the no-add-ons line.
+
+check(
+  "web app manifest exists and names DuesLedger with installable icons",
+  existsSync(join(appRoot, "src/app/manifest.ts")) &&
+    read("src/app/manifest.ts").includes('name: "DuesLedger"') &&
+    read("src/app/manifest.ts").includes("/icon-512.png") &&
+    existsSync(join(appRoot, "public/icon-192.png")) &&
+    existsSync(join(appRoot, "public/icon-512.png")) &&
+    existsSync(join(appRoot, "public/apple-touch-icon.png")),
+  "manifest.ts is served at /manifest.webmanifest by the app router",
+);
+
+check(
+  "home-screen button is a real labeled button on the pay page and board home",
+  read("src/components/AddToHomeScreen.tsx").includes(
+    "Put DuesLedger on your home screen",
+  ) &&
+    read("src/components/AddToHomeScreen.tsx").includes("beforeinstallprompt") &&
+    read("src/components/AddToHomeScreen.tsx").includes("Add to Home Screen") &&
+    read("src/app/a/[associationId]/pay/page.tsx").includes("AddToHomeScreen") &&
+    read("src/app/a/[associationId]/page.tsx").includes("AddToHomeScreen"),
+  "one-tap install where the browser offers it; two-step guide on iPhone",
+);
+
+check(
+  "autopay cron route exists, demands the CRON_SECRET bearer, and runs the shared runner",
+  existsSync(join(appRoot, "src/app/api/cron/autopay/route.ts")) &&
+    read("src/app/api/cron/autopay/route.ts").includes("CRON_SECRET") &&
+    read("src/app/api/cron/autopay/route.ts").includes("runAutopayCron") &&
+    read("vercel.json").includes("/api/cron/autopay") &&
+    read("src/lib/supabase/middleware.ts").includes("/api/cron/autopay"),
+  "Vercel Cron sends the bearer automatically when CRON_SECRET is set",
+);
+
+check(
+  "autopay runner is per-charge and checks the guard before creating a payment",
+  read("src/lib/autopay.ts").includes("getChargeBalances") &&
+    read("src/lib/autopay.ts").includes("is_autopay: true") &&
+    read("src/lib/autopay.ts").includes("LIVE_AUTOPAY_STATES") &&
+    read("src/lib/autopay.ts").includes("23505"),
+  "one payment per charge; the unique index is the backstop",
+);
+
+check(
+  "live autopay enrollment goes through Stripe Checkout setup mode and the webhook completes it",
+  read("src/lib/stripe/connect.ts").includes("createAutopaySetupSession") &&
+    read("src/lib/stripe/connect.ts").includes('mode: "setup"') &&
+    read("src/app/api/stripe/webhook/route.ts").includes("autopay_setup") &&
+    read("src/app/a/[associationId]/pay/actions.ts").includes(
+      "createAutopaySetupSession",
+    ),
+  "checkout.session.completed is already a subscribed webhook event",
+);
+
+check(
+  "print pack page exists, is board-only, and reads the paper_only flag",
+  existsSync(join(appRoot, "src/app/a/[associationId]/print-pack/page.tsx")) &&
+    read("src/app/a/[associationId]/print-pack/page.tsx").includes("getBoardMembership") &&
+    read("src/app/a/[associationId]/print-pack/page.tsx").includes("paper_only") &&
+    read("src/app/a/[associationId]/print-pack/page.tsx").includes("getChargeBalances") &&
+    read("src/app/a/[associationId]/dues/page.tsx").includes(
+      "Print pack for owners without email",
+    ),
+  "figures tie to getChargeBalances exactly",
+);
+
+check(
+  "year-end packet page + ZIP download exist with the not-tax-advice line",
+  existsSync(join(appRoot, "src/app/a/[associationId]/year-end/page.tsx")) &&
+    existsSync(join(appRoot, "src/app/a/[associationId]/year-end/download/route.ts")) &&
+    read("src/app/a/[associationId]/year-end/page.tsx").includes("1120-H") &&
+    read("src/app/a/[associationId]/year-end/download/route.ts").includes(
+      "not tax advice",
+    ) &&
+    read("src/lib/year-end.ts").includes("expensesByVendor"),
+  "records for the CPA — not a filled form, no filing",
+);
+
+check(
+  "Florida records self-audit page is public, in the sitemap, and lists the posting-date promise",
+  existsSync(join(appRoot, "src/app/florida-records/page.tsx")) &&
+    read("src/app/florida-records/page.tsx").includes("718.111(12)(g)") &&
+    read("src/app/florida-records/page.tsx").includes('href="/signup"') &&
+    read("src/app/florida-records/page.tsx").includes('href="/demo"') &&
+    read("src/app/sitemap.ts").includes("/florida-records") &&
+    read("src/lib/supabase/middleware.ts").includes('"/florida-records"'),
+  "the 18-item checklist a board can run in two minutes",
+);
+
+check(
+  "homepage carries the true-cost comparison and the no-add-ons line",
+  landing.includes("The true cost, side by side") &&
+    landing.includes("No add-ons. Nothing switches itself on. Everything") &&
+    landing.includes("$73.50") &&
+    landing.includes("$2.45") &&
+    landing.includes("$2.02") &&
+    landing.includes("/florida-records"),
+  "only audit-verified rival figures; relay claims framed from our side",
+);
+
+check(
+  "no pilot/founding/locked language on the homepage (standing rule)",
+  !/pilot|founding|locked/i.test(
+    landing
+      .replace(/subscription_status|is_pilot/g, "")
+      .replace(/id="pilot"/g, ""),
+  ),
+  "id=\"pilot\" is the kept internal section anchor from the sweep; no customer-facing word remains",
+);
+
 const failed = results.filter((r) => !r.pass);
 console.log(
   `\n${results.length - failed.length}/${results.length} checks passed` +
