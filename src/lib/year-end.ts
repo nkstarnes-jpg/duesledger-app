@@ -7,12 +7,24 @@ import { toNumber } from "@/lib/format";
 // and by its ZIP download (the same numbers as CSVs for the CPA).
 //
 // Everything ties to the ledger by construction:
-//   opening balance (per fund) = Σ ledger entries posted before Jan 1
-//   closing balance (per fund) = opening + Σ entries posted in the year
+//   opening balance (per fund) = opening_balance entries (whenever
+//     they were posted — a board that sets up mid-year posts them
+//     mid-year) + every other entry posted before Jan 1
+//   closing balance (per fund) = opening + the year's charges and
+//     late fees − the year's expenses ± transfers, adjustments, and
+//     reversals of non-payment entries
 // so the packet can never disagree with the books — it IS the books,
 // grouped. Entry signs follow the ledger convention (charges and
 // late fees positive, payments and expenses negative); the packet
 // presents them as positive amounts in plain columns.
+//
+// Payments are NOT subtracted in the closing formula: a payment
+// settles a charge that is already counted in dues billed, so
+// subtracting it would count the collection twice and understate
+// the fund. Collected money is reported as its own memo column
+// (paymentsCollected), and a reversal of a payment nets against
+// that memo only. The closing balance is the fund's book position —
+// the cash in the bank plus what owners still owe the fund.
 //
 // Expenses by vendor/category come from the expenses table (the
 // who/what/why around the money), excluding reversed expenses.
@@ -51,10 +63,12 @@ export interface YearEndData {
 }
 
 interface LedgerRow {
+  id: string;
   fund_id: string;
   entry_type: string;
   amount: number | string;
   created_at: string;
+  reverses_entry_id: string | null;
 }
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -91,7 +105,7 @@ export async function getYearEndData(
 
   const { data: ledgerData } = await supabase
     .from("ledger_entries")
-    .select("fund_id, entry_type, amount, created_at")
+    .select("id, fund_id, entry_type, amount, created_at, reverses_entry_id")
     .eq("association_id", associationId)
     .lt("created_at", end)
     .order("created_at", { ascending: true })
@@ -113,11 +127,15 @@ export async function getYearEndData(
       closing: 0,
     });
   }
+  // A reversal entry names the entry it undoes (reverses_entry_id
+  // is always set on reversals — migration 03 check constraint);
+  // resolving the target's type decides where the reversal lands.
+  const typeById = new Map(entries.map((e) => [e.id, e.entry_type]));
   for (const e of entries) {
     const row = byFund.get(e.fund_id);
     if (!row) continue;
     const amount = toNumber(e.amount);
-    if (e.created_at < start) {
+    if (e.entry_type === "opening_balance" || e.created_at < start) {
       row.opening += amount;
       continue;
     }
@@ -129,14 +147,30 @@ export async function getYearEndData(
         row.lateFees += amount;
         break;
       case "payment":
+        // Memo column only — never in the closing formula (see the
+        // note at the top of this file).
         row.paymentsCollected += -amount;
         break;
       case "expense":
         row.expenses += -amount;
         break;
+      case "reversal": {
+        const targetType = e.reverses_entry_id
+          ? typeById.get(e.reverses_entry_id)
+          : undefined;
+        if (targetType === "payment") {
+          // Undoes a collection: the collected memo drops by the
+          // same amount (this entry's amount is positive, so
+          // subtracting it nets the memo), and the fund's position
+          // does not move — the charge is simply owed again.
+          row.paymentsCollected += -amount;
+        } else {
+          row.other += amount;
+        }
+        break;
+      }
       default:
-        // transfer / adjustment / reversal / opening_balance posted
-        // inside the year — shown net, so the columns still tie.
+        // transfer / adjustment — shown net, so the columns tie.
         row.other += amount;
     }
   }
@@ -157,12 +191,7 @@ export async function getYearEndData(
     row.expenses = round2(row.expenses);
     row.other = round2(row.other);
     row.closing = round2(
-      row.opening +
-        row.duesBilled +
-        row.lateFees -
-        row.paymentsCollected -
-        row.expenses +
-        row.other,
+      row.opening + row.duesBilled + row.lateFees - row.expenses + row.other,
     );
     totals.opening += row.opening;
     totals.duesBilled += row.duesBilled;
