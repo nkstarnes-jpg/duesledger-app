@@ -381,6 +381,26 @@ check(
   "the stamp is the never-twice gate; the email names the owner's own address",
 );
 
+check(
+  "migration 29 recreates both invite RPCs with www URLs in the email body (Nick's WWW rule)",
+  read("supabase/migrations/20261220000029_invite_email_www.sql").includes(
+    "function public.invite_owners(",
+  ) &&
+    read("supabase/migrations/20261220000029_invite_email_www.sql").includes(
+      "function public.resend_owner_invite(",
+    ) &&
+    read("supabase/migrations/20261220000029_invite_email_www.sql").includes(
+      "https://www.duesledger.com and sign in with this email address: ",
+    ) &&
+    read("supabase/migrations/20261220000029_invite_email_www.sql").includes(
+      "https://www.duesledger.com/a/",
+    ) &&
+    !read("supabase/migrations/20261220000029_invite_email_www.sql").includes(
+      "https://duesledger.com",
+    ),
+  "human-facing links in the invite email carry the www; no bare-apex link remains",
+);
+
 const rosterPageSrc = read("src/app/a/[associationId]/roster/page.tsx");
 const rosterActionsSrc = read("src/app/a/[associationId]/roster/actions.ts");
 check(
