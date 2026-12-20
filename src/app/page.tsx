@@ -441,7 +441,7 @@ function LandingPage() {
                 </td>
               </tr>
               <tr>
-                <td>PayHOA</td>
+                <td>Others — tiered pricing, AI add-on switched on</td>
                 <td>
                   $49/month for 1–25 units, $59/month at 26–50 (billed
                   yearly)
@@ -454,7 +454,10 @@ function LandingPage() {
                 </td>
               </tr>
               <tr>
-                <td>EasyHOA</td>
+                <td>
+                  Others — tiered pricing, fees confirmed only on a
+                  sales call
+                </td>
                 <td>$49/month for 1–25 units, $69/month at 26–50</td>
                 <td>
                   Payment fees aren&rsquo;t published — its pricing page
@@ -463,16 +466,16 @@ function LandingPage() {
                 </td>
               </tr>
               <tr>
-                <td>CondoSites</td>
+                <td>Others — website only, no books</td>
                 <td>$70–$75/month</td>
                 <td>
-                  A website with no books at all — and in its own words,
-                  “websites are the property of CondoSites and are
-                  rented to communities.”
+                  A website with no books at all — and the website
+                  itself stays the vendor&rsquo;s property, in its own
+                  words “rented to communities.”
                 </td>
               </tr>
               <tr>
-                <td>RunHOA</td>
+                <td>Others — annual prepay, set it up yourself</td>
                 <td>$399/year, paid up front</td>
                 <td>
                   Cheaper — and you set it up yourself from a setup
@@ -486,7 +489,7 @@ function LandingPage() {
           <strong>The owner&rsquo;s fee, too:</strong> on $250 dues,
           your owner pays <strong>$2.02</strong> by bank transfer with
           DuesLedger — the processor&rsquo;s actual cost, shown before
-          they pay. PayHOA charges a flat $2.45 per payment.
+          they pay. Others charge a flat $2.45 per payment.
         </p>
         <div className="lp-grid lp-grid-2">
           <div className="lp-tile">
