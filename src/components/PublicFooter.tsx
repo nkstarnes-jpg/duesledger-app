@@ -13,7 +13,7 @@ export default function PublicFooter() {
         not a community association manager, property manager, accounting firm,
         or law firm, and nothing on this site is legal advice.
       </p>
-      <p className="lp-footer-copy">© 2026 Camfront LLC · duesledger.com</p>
+      <p className="lp-footer-copy">© 2026 Camfront LLC · www.duesledger.com</p>
     </footer>
   );
 }
