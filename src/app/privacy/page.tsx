@@ -7,8 +7,10 @@ import type { Metadata } from "next";
 import PublicFooter from "@/components/PublicFooter";
 
 export const metadata: Metadata = {
-  title: "Privacy Policy — DuesLedger",
-  description: "How DuesLedger handles association and owner information.",
+  title: "Privacy Policy",
+  description:
+    "What information DuesLedger holds for your association and its owners, why we hold it, and what we never do with it — explained in plain language.",
+  alternates: { canonical: "https://duesledger.com/privacy" },
 };
 
 export default function PrivacyPage() {
