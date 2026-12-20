@@ -148,7 +148,6 @@ export default async function DashboardPage({
 
   return (
     <>
-      <AddToHomeScreen />
       {autoPosted ? (
         <div className="notice info">
           {periodLabel(autoPosted.period)} dues posted:{" "}
@@ -324,6 +323,10 @@ export default async function DashboardPage({
         </div>
       </div>
 
+      {/* Bottom of Home (Nick, Dec 20, 2026): the fund balances are
+          the first thing on this page; the home-screen shortcut sits
+          underneath everything. */}
+      <AddToHomeScreen />
     </>
   );
 }

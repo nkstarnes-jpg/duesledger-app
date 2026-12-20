@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getMembership } from "@/lib/associations";
 import { isBoardRole } from "@/lib/types";
 import type { Association } from "@/lib/types";
+import AddToHomeScreenLink from "@/components/AddToHomeScreenLink";
 
 export default async function AssociationLayout({
   children,
@@ -78,6 +79,9 @@ export default async function AssociationLayout({
         <a href="mailto:support@duesledger.com">support@duesledger.com</a>{" "}
         — a person answers.
       </p>
+      {/* The quiet way back to the install offer: stays after the big
+          card is dismissed, hides only when already installed. */}
+      <AddToHomeScreenLink />
     </>
   );
 }
