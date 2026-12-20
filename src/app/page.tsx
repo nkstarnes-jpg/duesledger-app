@@ -422,44 +422,6 @@ function LandingPage() {
             </p>
           </div>
           <div className="lp-tile">
-            <h3>Resale packet in one click</h3>
-            <p>
-              When a unit sells, the packet your board owes the buyer is
-              generated from the live books — balances, dues, and fees — instead
-              of two weeks of panic and photocopies.
-            </p>
-          </div>
-          <div className="lp-tile">
-            <h3>A handover that isn&rsquo;t a shoebox</h3>
-            <p>
-              One click exports everything — units, owners, ledger, balances,
-              documents, deadlines — in ordinary files. When the treasurer
-              changes, the association&rsquo;s records don&rsquo;t walk out
-              the door with them. And if you ever leave DuesLedger, you take
-              everything with you.
-            </p>
-          </div>
-          <div className="lp-tile">
-            <h3>Owner polls and votes</h3>
-            <p>
-              Put a question to the owners — clubhouse paint, a landscaping
-              contract, a rule change — and each unit gets one vote, cast
-              from the owner&rsquo;s own sign-in. The board watches turnout
-              while the vote is open and sees the totals when it closes. No
-              paper ballots, no chasing signatures. For everyday board
-              questions and owner votes.
-            </p>
-          </div>
-          <div className="lp-tile">
-            <h3>Announcements owners actually see</h3>
-            <p>
-              Pool deck closed Friday, gate code changed, meeting moved —
-              post it once, and every owner sees it when they sign in to pay
-              their dues. No group-text archaeology, no paper notice taped
-              to a door in the rain.
-            </p>
-          
-          <div className="lp-tile">
             <h3>Autopay, for owners who ask for it</h3>
             <p>
               Owners can put dues on autopay — the amount they owe is
@@ -478,16 +440,6 @@ function LandingPage() {
               to fold into envelopes. Included, like everything else.
             </p>
           </div>
-          <div className="lp-tile">
-            <h3>A year-end packet your CPA will thank you for</h3>
-            <p>
-              One click builds the year&rsquo;s packet: what each fund
-              started and ended with, what was collected, what was
-              spent and to whom — the records a CPA prepares your Form
-              1120-H from, without the January shoebox.
-            </p>
-          </div>
-</div>
         </div>
       </section>
 
@@ -514,9 +466,7 @@ function LandingPage() {
             <p>
               There is no password to pay: the owner taps the link in
               their email and pays. Owners who want it can turn on
-              autopay and never think about it again — and a button
-              puts DuesLedger on their phone&rsquo;s home screen, no
-              app store involved.
+              autopay and never think about it again.
             </p>
           </div>
           <div className="lp-tile">
@@ -524,8 +474,7 @@ function LandingPage() {
             <p>
               Full export of everything, any time, in ordinary files —
               plus a one-click year-end packet for your CPA. If you
-              ever leave, you take it all with you. Your records were
-              never hostage.
+              ever leave, you take it all with you.
             </p>
           </div>
           <div className="lp-tile">
@@ -653,51 +602,42 @@ function LandingPage() {
         </div>
       </section>
 
-      {/* ============ EVERYTHING IN THE $39 ============ */}
-      <section className="lp-section" aria-label="Everything included in the $39 price">
-        <h2 className="lp-h2">Everything in the $39</h2>
-        <ul className="lp-check-list lp-check-list-2col">
-          <li>Dues collection</li>
-          <li>Owner payments by bank transfer or card</li>
-          <li>Owner autopay</li>
-          <li>Printed statements for owners without email</li>
-          <li>The Florida records portal + deadline calendar</li>
-          <li>Polls &amp; votes</li>
-          <li>Announcements</li>
-          <li>Questions to the board</li>
-          <li>The year-end accountant packet</li>
-          <li>Free move-in (we import your owner list)</li>
-          <li>Email support from a real person</li>
-        </ul>
-        <p>
-          <strong>
-            No add-ons. Nothing switches itself on. Everything is in the
-            $39.
-          </strong>
-        </p>
-      </section>
-
-      {/* ============ PRICING ============ */}
-      <section className="lp-section" id="pricing">
+      {/* ============ PRICING — EVERYTHING IN THE $39 ============ */}
+      <section
+        className="lp-section"
+        id="pricing"
+        aria-label="Everything included in the $39 price"
+      >
         <div className="lp-pricing-inner">
           <div>
-            <h2 className="lp-h2">One price. Everything in.</h2>
+            <h2 className="lp-h2">Everything in the $39</h2>
             <p>
-              No per-unit tiers that grow with your association. No feature
-              that turns itself on in month four. No per-payment skim on your
-              owners&rsquo; dues. The price is the price.
+              One price. Everything in. No per-unit tiers that grow with
+              your association. No feature that turns itself on in month
+              four. No per-payment skim on your owners&rsquo; dues. The
+              price is the price.
             </p>
             <ul className="lp-check-list">
-              <li>Dues collection with automatic reminders</li>
-              <li>Two-fund books with percent-funded reserve view</li>
-              <li>Owner-records portal with posting-date tracking</li>
-              <li>Deadline calendar for your association&rsquo;s dates</li>
-              <li>Resale packets generated from the books</li>
-              <li>Full export of everything, any time</li>
-              <li>Owner autopay — no more chasing the same units</li>
+              <li>Dues collection</li>
+              <li>Owner payments by bank transfer or card</li>
+              <li>Owner autopay</li>
               <li>Printed statements for owners without email</li>
-              <li>Year-end packet for your CPA</li>
+              <li>The Florida records portal + deadline calendar</li>
+              <li>Polls &amp; votes</li>
+              <li>Announcements</li>
+              <li>Questions to the board</li>
+              <li>Resale packets from the live books</li>
+              <li>The year-end accountant packet</li>
+              <li>Full export of everything, any time</li>
+              <li>Free move-in (we import your owner list)</li>
+              <li>Email support from a real person</li>
             </ul>
+            <p>
+              <strong>
+                No add-ons. Nothing switches itself on. Everything is in the
+                $39.
+              </strong>
+            </p>
           </div>
           <div className="lp-price-card">
             <span className="lp-price-amount">$39</span>
