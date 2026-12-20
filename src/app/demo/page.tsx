@@ -390,9 +390,9 @@ export default async function DemoPage() {
                         ? `${toNumber(demo.reserveStatus.percent_funded)}% funded`
                         : "Study on file"}
                     </strong>{" "}
-                    — {formatMoney(demo.reserveCash)} of{" "}
+                    — the study calls for{" "}
                     {formatMoney(demo.reserveStatus.required_total)}{" "}
-                    the study calls for, across{" "}
+                    across{" "}
                     {demo.reserveStatus.component_count ?? 0} parts of
                     the building.
                   </p>
