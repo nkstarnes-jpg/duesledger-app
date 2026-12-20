@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getBoardMembership } from "@/lib/associations";
 import type { AssociationExport } from "@/lib/types";
+import Link from "next/link";
 import DownloadButtons from "./DownloadButtons";
 
 // The standalone handover export (checklist #6): the association's
@@ -49,6 +50,22 @@ export default async function ExportPage({
         the same on day one and on the day you leave.
       </p>
       {notice ? <div className="notice info">{notice}</div> : null}
+
+      <div className="card">
+        <h2 style={{ marginTop: 0 }}>Year-end packet for your CPA</h2>
+        <p className="muted">
+          The year&rsquo;s numbers in one packet — what each fund
+          started and ended with, what was collected, what was spent
+          and to whom — formatted for the annual meeting, with the
+          vendor totals a CPA asks about. It is the records your CPA
+          prepares Form 1120-H from; it is not a filled tax form.
+        </p>
+        <div className="btn-row">
+          <Link className="btn secondary" href={`/a/${associationId}/year-end`}>
+            Open the year-end packet
+          </Link>
+        </div>
+      </div>
 
       <div className="card">
         <h2 style={{ marginTop: 0 }}>Download a fresh export</h2>
