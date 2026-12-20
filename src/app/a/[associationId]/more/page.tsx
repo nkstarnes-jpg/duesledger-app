@@ -77,6 +77,11 @@ export default async function MorePage({
           blurb: "Ask the owners a question and count the answers.",
         },
         {
+          href: `${base}/questions`,
+          label: "Questions",
+          blurb: "Owners ask the board privately — and the board can ask owners, with the answers kept private too.",
+        },
+        {
           href: `${base}/announcements`,
           label: "Announcements",
           blurb: "News the board posts for every owner to see.",
