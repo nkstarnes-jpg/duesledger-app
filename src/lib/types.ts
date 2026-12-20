@@ -652,6 +652,56 @@ export interface Ballot {
   cast_at: string;
 }
 
+export type OwnerQuestionStatus = "open" | "answered";
+
+/**
+ * Direction 1 — an owner's private question to the board. One
+ * question, one reply, then closed (migration 27 enforces all of it:
+ * the cap, the closure, and the freeze are database facts).
+ */
+export interface OwnerQuestion {
+  id: string;
+  association_id: string;
+  unit_id: string;
+  owner_id: string;
+  asked_by_user_id: string | null;
+  question: string;
+  status: OwnerQuestionStatus;
+  reply: string | null;
+  replied_by_user_id: string | null;
+  replied_at: string | null;
+  board_read_at: string | null;
+  created_at: string;
+}
+
+export type BoardQuestionStatus = "open" | "closed";
+
+/**
+ * Direction 2 — a board question sent to every owner, with private
+ * free-text answers. Owners see the question and their own unit's
+ * answer only; the board sees every answer.
+ */
+export interface BoardQuestion {
+  id: string;
+  association_id: string;
+  question: string;
+  status: BoardQuestionStatus;
+  created_by_user_id: string | null;
+  created_at: string;
+  closed_at: string | null;
+}
+
+export interface BoardQuestionAnswer {
+  id: string;
+  association_id: string;
+  board_question_id: string;
+  unit_id: string;
+  owner_id: string;
+  answered_by_user_id: string | null;
+  answer: string;
+  created_at: string;
+}
+
 export interface Expense {
   id: string;
   association_id: string;
@@ -841,6 +891,12 @@ export interface ExportPayload {
     is_primary_contact: boolean;
   }>;
   reserve_status: { reserve_balance: number } | null;
+  // Questions sections (migration 27). Optional: exports frozen
+  // before the questions build do not carry them, and the ZIP
+  // builder treats a missing section as an empty one.
+  owner_questions?: Array<Record<string, unknown>>;
+  board_questions?: Array<Record<string, unknown>>;
+  board_question_answers?: Array<Record<string, unknown>>;
 }
 
 export type ProjectStatus =
