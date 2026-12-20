@@ -96,6 +96,8 @@ export interface Owner {
   ownership_start: string;
   ownership_end: string | null;
   portal_user_id: string | null;
+  /** Board-set flag: this owner does not use email — paper only. */
+  paper_only: boolean;
 }
 
 export interface UnitBalance {
