@@ -349,6 +349,102 @@ check(
   "lastModified = build-time date for /, /demo, /florida-records",
 );
 
+// --- Invite owners (migration 28, Dec 20, 2026) -------------------------
+// The invite is the finishing step of setting up: the wizard's final
+// step, a finishing item on Home while anyone is left to invite, and
+// the People page's button + per-owner resends for later. One RPC
+// queues the mail; these checks pin that all three surfaces exist and
+// that no surface queues mail while email sending is not ready.
+
+const invitesMigrationPath = join(
+  appRoot,
+  "supabase/migrations/20261220000028_owner_invites.sql",
+);
+check(
+  "migration 28 adds owners.invited_at, the owner_invite outbox kind, and both invite RPCs",
+  existsSync(invitesMigrationPath) &&
+    read("supabase/migrations/20261220000028_owner_invites.sql").includes(
+      "add column invited_at timestamptz",
+    ) &&
+    read("supabase/migrations/20261220000028_owner_invites.sql").includes(
+      "add value 'owner_invite'",
+    ) &&
+    read("supabase/migrations/20261220000028_owner_invites.sql").includes(
+      "function public.invite_owners(",
+    ) &&
+    read("supabase/migrations/20261220000028_owner_invites.sql").includes(
+      "function public.resend_owner_invite(",
+    ) &&
+    read("supabase/migrations/20261220000028_owner_invites.sql").includes(
+      "sign in with this email address: ",
+    ),
+  "the stamp is the never-twice gate; the email names the owner's own address",
+);
+
+const rosterPageSrc = read("src/app/a/[associationId]/roster/page.tsx");
+const rosterActionsSrc = read("src/app/a/[associationId]/roster/actions.ts");
+check(
+  "People page carries the bulk Invite owners button and the per-owner resend",
+  rosterPageSrc.includes("<h2>Invite owners</h2>") &&
+    rosterPageSrc.includes("inviteOwners") &&
+    rosterPageSrc.includes("resendOwnerInvite") &&
+    rosterPageSrc.includes("Resend invite") &&
+    rosterPageSrc.includes("Send invite") &&
+    rosterPageSrc.includes("invited_at"),
+  "bulk button on top, resend inside each qualifying owner's Edit panel",
+);
+
+check(
+  "roster invite actions check email readiness before queueing anything",
+  rosterActionsSrc.includes("invite_owners") &&
+    rosterActionsSrc.includes("resend_owner_invite") &&
+    (rosterActionsSrc.match(/emailSendingReady\(\)/g) ?? []).length >= 2 &&
+    rosterActionsSrc.includes("Email is not set up yet"),
+  "both actions refuse in plain words while no provider is configured",
+);
+
+const setupPageSrc = read("src/app/a/[associationId]/setup/page.tsx");
+const setupActionsSrc = read("src/app/a/[associationId]/setup/actions.ts");
+check(
+  "the setup wizard's final step (5 of 5) is the owner invite, skippable like every step",
+  setupPageSrc.includes('"Invite your owners"') &&
+    setupPageSrc.includes("Step {step} of 5") &&
+    setupPageSrc.includes(
+      "Your board is set up — now invite your owners",
+    ) &&
+    setupPageSrc.includes("inviteOwnersFromSetup") &&
+    setupPageSrc.includes("Do this later") &&
+    setupPageSrc.includes("setup?step=5"),
+  "one job on the screen: invite, or do it later from the People page",
+);
+
+check(
+  "the wizard's invite action is the same bulk invite behind the same readiness gate",
+  setupActionsSrc.includes("inviteOwnersFromSetup") &&
+    setupActionsSrc.includes("invite_owners") &&
+    setupActionsSrc.includes("emailSendingReady()") &&
+    setupActionsSrc.includes("inviteResultMessage"),
+  "one queue, one stamp, one counted confirmation — from either door",
+);
+
+const homeSrc2 = read("src/app/a/[associationId]/page.tsx");
+check(
+  "Home surfaces the invite as the finishing item while owners remain uninvited",
+  homeSrc2.includes("setup?step=5") &&
+    homeSrc2.includes("Invite your owners") &&
+    homeSrc2.includes("uninvitedCount") &&
+    homeSrc2.includes("still to invite"),
+  "the Finish setting up card stays up until the invite bucket is empty",
+);
+
+check(
+  "the counted confirmation is worded in one place (lib/invites)",
+  read("src/lib/invites.ts").includes("inviteResultMessage") &&
+    read("src/lib/invites.ts").includes("Invites sent to") &&
+    read("src/lib/invites.ts").includes("paper statements"),
+  "how many went out, and what happens for the owners who got none",
+);
+
 const failed = results.filter((r) => !r.pass);
 console.log(
   `\n${results.length - failed.length}/${results.length} checks passed` +
