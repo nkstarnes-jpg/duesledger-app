@@ -803,10 +803,32 @@ ul.problem-list {
   }
 }
 
+/* Print pack sheets: on screen each owner's statement is its own
+   bordered sheet; on paper each one starts on a fresh page so the
+   batch folds straight into envelopes. */
+.print-sheet {
+  border: 1px solid var(--border, #d4dbe2);
+  border-radius: 8px;
+  padding: 1.25rem;
+  margin-bottom: 1.25rem;
+  background: #fff;
+}
+
 /* Print: the treasurer packet is the document a treasurer hands to an
    auditor, a bank, or the next treasurer — on paper it must be the
    packet and nothing else. */
 @media print {
+  .print-sheet {
+    border: none;
+    border-radius: 0;
+    padding: 0;
+    margin: 0;
+    page-break-before: always;
+  }
+
+  .print-sheet:first-of-type {
+    page-break-before: auto;
+  }
   .no-print {
     display: none !important;
   }

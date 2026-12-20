@@ -324,6 +324,193 @@ function LandingPage() {
               their dues. No group-text archaeology, no paper notice taped
               to a door in the rain.
             </p>
+          
+          <div className="lp-tile">
+            <h3>Autopay, for owners who ask for it</h3>
+            <p>
+              Owners can put dues on autopay — the amount they owe is
+              charged on the due date, straight from their bank, with
+              the same at-cost fee disclosed before they enroll. Owners
+              on autopay don&rsquo;t generate late fees, reminder
+              traffic, or a line on the who&rsquo;s-behind list.
+            </p>
+          </div>
+          <div className="lp-tile">
+            <h3>Paper statements for owners without email</h3>
+            <p>
+              Every older condo has owners who will never have an email
+              address. Flag them once, and one button prints a batch of
+              statements — and late notices where one applies — ready
+              to fold into envelopes. Included, like everything else.
+            </p>
+          </div>
+          <div className="lp-tile">
+            <h3>A year-end packet your CPA will thank you for</h3>
+            <p>
+              One click builds the year&rsquo;s packet: what each fund
+              started and ended with, what was collected, what was
+              spent and to whom — the records a CPA prepares your Form
+              1120-H from, without the January shoebox.
+            </p>
+          </div>
+</div>
+        </div>
+      </section>
+
+      {/* ============ WHY BOARDS SWITCH ============ */}
+      <section className="lp-section">
+        <h2 className="lp-h2">Built for the complaints you&rsquo;ve read</h2>
+        <p className="lp-section-lede">
+          Read the reviews of the big HOA tools and the same four
+          complaints come up again and again. DuesLedger was built
+          against every one of them.
+        </p>
+        <div className="lp-grid lp-grid-2">
+          <div className="lp-tile">
+            <h3>“Too much software for a small board”</h3>
+            <p>
+              Six doors, plain words, one decision per screen. If an
+              80-year-old treasurer can&rsquo;t run it without a
+              training course, it isn&rsquo;t finished. There is no
+              second product hiding behind this one.
+            </p>
+          </div>
+          <div className="lp-tile">
+            <h3>“Our owners won&rsquo;t log in”</h3>
+            <p>
+              There is no password to pay: the owner taps the link in
+              their email and pays. Owners who want it can turn on
+              autopay and never think about it again — and a button
+              puts DuesLedger on their phone&rsquo;s home screen, no
+              app store involved.
+            </p>
+          </div>
+          <div className="lp-tile">
+            <h3>“Reports you can&rsquo;t take with you”</h3>
+            <p>
+              Full export of everything, any time, in ordinary files —
+              plus a one-click year-end packet for your CPA. If you
+              ever leave, you take it all with you. Your records were
+              never hostage.
+            </p>
+          </div>
+          <div className="lp-tile">
+            <h3>“Fees you can&rsquo;t look up”</h3>
+            <p>
+              One rival&rsquo;s pricing page tells you to “confirm
+              current subscription rates, payment processing fees…
+              with our team before purchasing.” Ours are on this page:
+              bank payment costs the owner 0.8%, capped at $5, shown
+              before they pay. That is the whole fee list.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* ============ TRUE COST ============ */}
+      <section className="lp-section">
+        <h2 className="lp-h2">The true cost, side by side</h2>
+        <p className="lp-section-lede">
+          Prices below are from each company&rsquo;s own pricing page
+          (checked December 2026). Read the “watch out for” column —
+          that&rsquo;s where the real price lives.
+        </p>
+        <div style={{ overflowX: "auto" }}>
+          <table>
+            <thead>
+              <tr>
+                <th>Tool</th>
+                <th>What a small board pays</th>
+                <th>Watch out for</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  <strong>DuesLedger</strong>
+                </td>
+                <td>
+                  <strong>$39/month flat</strong> — any size board, every
+                  feature in
+                </td>
+                <td>
+                  <strong>
+                    No add-ons. Nothing switches itself on. Everything
+                    is in the $39.
+                  </strong>
+                </td>
+              </tr>
+              <tr>
+                <td>PayHOA</td>
+                <td>
+                  $49/month for 1–25 units, $59/month at 26–50 (billed
+                  yearly)
+                </td>
+                <td>
+                  Its AI assistant “comes switched on with every new
+                  account” and starts billing in month 4 — +$24.50/month,
+                  so the $49 plan becomes $73.50/month. Owners pay a
+                  flat $2.45 per bank payment.
+                </td>
+              </tr>
+              <tr>
+                <td>EasyHOA</td>
+                <td>$49/month for 1–25 units, $69/month at 26–50</td>
+                <td>
+                  Payment fees aren&rsquo;t published — its pricing page
+                  says to confirm them “with our team before
+                  purchasing.”
+                </td>
+              </tr>
+              <tr>
+                <td>CondoSites</td>
+                <td>$70–$75/month</td>
+                <td>
+                  A website with no books at all — and in its own words,
+                  “websites are the property of CondoSites and are
+                  rented to communities.”
+                </td>
+              </tr>
+              <tr>
+                <td>RunHOA</td>
+                <td>$399/year, paid up front</td>
+                <td>
+                  Cheaper — and you set it up yourself from a setup
+                  guide. No Florida records law or deadline calendar.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          <strong>The owner&rsquo;s fee, too:</strong> on $250 dues,
+          your owner pays <strong>$2.02</strong> by bank transfer with
+          DuesLedger — the processor&rsquo;s actual cost, shown before
+          they pay. PayHOA charges a flat $2.45 per payment.
+        </p>
+        <div className="lp-grid lp-grid-2">
+          <div className="lp-tile">
+            <h3>Florida, built in — not a guide</h3>
+            <p>
+              Other tools publish articles about Florida law.
+              DuesLedger computes your board&rsquo;s actual dates —
+              budget adoption, the state annual report, the reserve
+              study, the milestone inspection — and tracks the posting
+              date of every record on the state&rsquo;s 18-item list.
+              The law is in the tool, not in a blog post.
+            </p>
+          </div>
+          <div className="lp-tile">
+            <h3>Check your own records portal</h3>
+            <p>
+              Florida&rsquo;s 25-and-over records rule took effect
+              January 1, 2026. Run our free two-minute self-audit —
+              the 18 records, yes or no — and see where your board
+              stands.{" "}
+              <Link href="/florida-records">
+                Take the records self-audit →
+              </Link>
+            </p>
           </div>
         </div>
       </section>
@@ -345,6 +532,9 @@ function LandingPage() {
               <li>Deadline calendar for your association&rsquo;s dates</li>
               <li>Resale packets generated from the books</li>
               <li>Full export of everything, any time</li>
+              <li>Owner autopay — no more chasing the same units</li>
+              <li>Printed statements for owners without email</li>
+              <li>Year-end packet for your CPA</li>
             </ul>
           </div>
           <div className="lp-price-card">
