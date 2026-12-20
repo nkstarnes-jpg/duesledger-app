@@ -47,9 +47,11 @@ export async function updateSession(request: NextRequest) {
   const isPublicPage =
     request.nextUrl.pathname === "/" ||
     request.nextUrl.pathname === "/demo" ||
+    request.nextUrl.pathname === "/florida-records" ||
     request.nextUrl.pathname === "/privacy" ||
     request.nextUrl.pathname === "/terms" ||
     request.nextUrl.pathname === "/sitemap.xml" ||
+    request.nextUrl.pathname === "/manifest.webmanifest" ||
     request.nextUrl.pathname === "/robots.txt";
 
   // The Stripe webhook is called by Stripe's servers, which never carry a
@@ -60,7 +62,14 @@ export async function updateSession(request: NextRequest) {
   const isStripeWebhook =
     request.nextUrl.pathname === "/api/stripe/webhook";
 
-  if (!user && !isAuthPage && !isPublicPage && !isStripeWebhook) {
+  // The autopay cron is called by Vercel Cron, which carries no
+  // session either. It authenticates with the CRON_SECRET bearer
+  // header, checked inside the route — without this exemption the
+  // daily run would bounce to /login and no autopay charge would
+  // ever fire.
+  const isCronRoute = request.nextUrl.pathname === "/api/cron/autopay";
+
+  if (!user && !isAuthPage && !isPublicPage && !isStripeWebhook && !isCronRoute) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     return NextResponse.redirect(url);
