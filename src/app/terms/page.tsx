@@ -7,8 +7,10 @@ import type { Metadata } from "next";
 import PublicFooter from "@/components/PublicFooter";
 
 export const metadata: Metadata = {
-  title: "Terms of Service — DuesLedger",
-  description: "The terms for using DuesLedger.",
+  title: "Terms of Service",
+  description:
+    "The terms for using DuesLedger: what the software does and does not do, how billing and cancellation work, and what your board keeps responsibility for.",
+  alternates: { canonical: "https://duesledger.com/terms" },
 };
 
 export default function TermsPage() {
