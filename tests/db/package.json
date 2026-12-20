@@ -9,7 +9,8 @@
     "test:phase4": "node run-phase4.mjs",
     "test:phase5": "node run-phase5.mjs",
     "test:stage2": "node run-stage2.mjs",
-    "test:stepahead": "node run-step-ahead.mjs"
+    "test:stepahead": "node run-step-ahead.mjs",
+    "test:questions": "node run-questions.mjs"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.3.0"

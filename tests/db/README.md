@@ -114,3 +114,24 @@ proven 2026-12-19: 39/39 (26 migration records + seed + 12 checks),
 with all prior suites re-run green the same night (Phase 1 85,
 Phase 2 84, Phase 3 83, Phase 4 88, Phase 5 72, Stage 2 45, fees 13,
 static 19 — 528 checks total).
+
+`run-questions.mjs` (`npm run test:questions`) proves the Dec 19, 2026
+Questions feature's database rules (migration 27): the
+questions_enabled switch defaults off and refuses asks while off;
+owner questions carry owner + unit automatically and queue the board
+notification in the email outbox; the two-open cap refuses a third in
+plain words and frees when the board answers; RLS keeps each unit's
+questions visible to that owner and the board only (another owner, a
+stranger, and another association's board all read zero); writes are
+RPC-only; one reply closes the item — a second reply is refused and a
+freeze trigger refuses even service-role edits of the closed record;
+former owners cannot ask. Direction 2: broadcasts are board-only;
+the outbox fan-out reaches exactly the current, emailed, non-paper
+owners; one answer per unit; owners read only their own unit's
+answer while the board reads all with names; closing refuses further
+answers; the full export carries all three Q&A sections; the outbox
+is invisible to signed-in users. First proven 2026-12-19: 74/74
+(27 migration records + seed + 46 checks), with all prior suites
+re-run green the same night (Phase 1 86, Phase 2 85, Phase 3 84,
+Phase 4 89, Phase 5 73, Stage 2 46, step-ahead 40, fees 13,
+static 23 — 613 checks total).
