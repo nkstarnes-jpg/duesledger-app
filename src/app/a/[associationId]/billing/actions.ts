@@ -94,7 +94,7 @@ export async function startBillingCheckout(
     back(
       associationId,
       "error",
-      "Billing isn't switched on for this install yet — pilot associations run free until it is. (Set STRIPE_SECRET_KEY and the two plan price ids to enable it.)",
+      "Billing isn't switched on for this install yet — associations run free until it is. (Set STRIPE_SECRET_KEY and the two plan price ids to enable it.)",
     );
   }
   const interval: BillingInterval =
