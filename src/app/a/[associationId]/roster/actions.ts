@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getBoardMembership } from "@/lib/associations";
+import { emailSendingReady } from "@/lib/email/provider";
+import { inviteResultMessage, type InviteCounts } from "@/lib/invites";
 
 async function requireBoard(associationId: string) {
   const membership = await getBoardMembership(associationId);
@@ -219,6 +221,72 @@ export async function markCheckReceived(
     associationId,
     "Check recorded and posted to the ledger — see Payments for the record.",
   );
+}
+
+// Invite owners (migration 28): the bulk send. The RPC does the
+// sorting — current owners with an email who are not paper-only,
+// have not signed in, and have not been invited yet — queues one
+// email each through the outbox, and stamps invited_at so this
+// button can never invite the same owner twice. Email readiness is
+// checked HERE, in plain words, before anything is queued: rows
+// queued while no provider is configured would sit in 'queued'
+// looking sent, and the board would never know.
+export async function inviteOwners(associationId: string) {
+  await requireBoard(associationId);
+  if (!emailSendingReady()) {
+    back(
+      associationId,
+      "Email is not set up yet, so invites can't be sent. Owners can still sign in at duesledger.com with the email address on their record.",
+    );
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("invite_owners", {
+    p_association_id: associationId,
+  });
+  if (error) back(associationId, error.message);
+
+  revalidatePath(`/a/${associationId}/roster`);
+  revalidatePath(`/a/${associationId}/setup`);
+  revalidatePath(`/a/${associationId}`);
+  done(associationId, inviteResultMessage(data as InviteCounts));
+}
+
+// Resend one owner's invite — the deliberate exception to the
+// never-twice rule: one owner, one tap, from their Edit panel. The
+// RPC refuses, in plain words, owners who have signed in, are
+// paper-only, have no email, or no longer own the unit.
+export async function resendOwnerInvite(
+  associationId: string,
+  formData: FormData,
+) {
+  await requireBoard(associationId);
+  const ownerId = String(formData.get("owner_id") ?? "");
+  if (!ownerId) back(associationId, "Missing owner.");
+  if (!emailSendingReady()) {
+    back(
+      associationId,
+      "Email is not set up yet, so invites can't be sent. Owners can still sign in at duesledger.com with the email address on their record.",
+    );
+  }
+
+  const supabase = await createClient();
+  const { data: ownerData } = await supabase
+    .from("owners")
+    .select("display_name")
+    .eq("id", ownerId)
+    .eq("association_id", associationId)
+    .maybeSingle();
+  const ownerName =
+    (ownerData as { display_name: string } | null)?.display_name ?? "the owner";
+
+  const { error } = await supabase.rpc("resend_owner_invite", {
+    p_owner_id: ownerId,
+  });
+  if (error) back(associationId, error.message);
+
+  revalidatePath(`/a/${associationId}/roster`);
+  done(associationId, `Invite sent to ${ownerName}.`);
 }
 
 export async function endOwnership(

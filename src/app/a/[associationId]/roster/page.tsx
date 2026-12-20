@@ -8,7 +8,9 @@ import {
   addOwner,
   addUnit,
   endOwnership,
+  inviteOwners,
   markCheckReceived,
+  resendOwnerInvite,
   updateOwner,
 } from "./actions";
 
@@ -38,7 +40,7 @@ export default async function RosterPage({
   const { data: ownersData } = await supabase
     .from("owners")
     .select(
-      "id, association_id, unit_id, display_name, email, phone, mailing_address, ownership_start, ownership_end, paper_only",
+      "id, association_id, unit_id, display_name, email, phone, mailing_address, ownership_start, ownership_end, paper_only, portal_user_id, invited_at",
     )
     .eq("association_id", associationId)
     .is("ownership_end", null)
@@ -62,7 +64,26 @@ export default async function RosterPage({
   const updateOwnerBound = updateOwner.bind(null, associationId);
   const endOwnershipBound = endOwnership.bind(null, associationId);
   const checkBound = markCheckReceived.bind(null, associationId);
+  const inviteBound = inviteOwners.bind(null, associationId);
+  const resendBound = resendOwnerInvite.bind(null, associationId);
   const today = new Date().toISOString().slice(0, 10);
+
+  // The invite buckets, counted with the same tests invite_owners
+  // uses (migration 28): an owner still to invite has an email, is
+  // not paper-only, has not signed in, and has no invite stamp yet.
+  // The bulk button below and the setup wizard's final step send
+  // the same set — this count is what the button promises.
+  const toInvite = owners.filter(
+    (o) =>
+      !o.portal_user_id &&
+      o.email &&
+      o.email.trim() !== "" &&
+      !o.paper_only &&
+      !o.invited_at,
+  ).length;
+  const noEmailOwners = owners.filter(
+    (o) => !o.portal_user_id && (!o.email || o.email.trim() === ""),
+  ).length;
 
   return (
     <>
@@ -74,6 +95,45 @@ export default async function RosterPage({
       </p>
       {error ? <div className="notice error">{error}</div> : null}
       {notice ? <div className="notice info">{notice}</div> : null}
+
+      <div className="card">
+        <h2>Invite owners</h2>
+        {toInvite > 0 ? (
+          <>
+            <p className="muted">
+              Email each owner who has not signed in yet, with how to
+              see their balance and pay online: sign in at
+              duesledger.com with the email address on their record,
+              then tap the card that asks if their unit is theirs. An
+              owner is never invited twice by this button — to send
+              one again, use the resend in their Edit panel below.
+            </p>
+            <div className="btn-row">
+              <form action={inviteBound}>
+                <button className="btn" type="submit">
+                  Invite {toInvite} owner{toInvite === 1 ? "" : "s"}
+                </button>
+              </form>
+            </div>
+            {noEmailOwners > 0 ? (
+              <p className="small muted">
+                {noEmailOwners} owner{noEmailOwners === 1 ? " has" : "s have"}{" "}
+                no email on file — they keep getting paper statements.
+              </p>
+            ) : null}
+          </>
+        ) : (
+          <p className="muted">
+            Every owner with an email on file has been invited or has
+            already signed in.
+            {noEmailOwners > 0
+              ? ` ${noEmailOwners} owner${noEmailOwners === 1 ? " has" : "s have"} no email on file — they keep getting paper statements.`
+              : ""}{" "}
+            To send one owner&rsquo;s invite again, use the resend in
+            their Edit panel below.
+          </p>
+        )}
+      </div>
 
       <div className="card">
         <table>
@@ -104,6 +164,11 @@ export default async function RosterPage({
                     {owner?.paper_only ? (
                       <span className="badge warn" style={{ marginLeft: "0.5rem" }}>
                         Paper only
+                      </span>
+                    ) : null}
+                    {owner?.invited_at && !owner?.portal_user_id ? (
+                      <span className="badge" style={{ marginLeft: "0.5rem" }}>
+                        Invite sent
                       </span>
                     ) : null}
                   </td>
@@ -210,6 +275,39 @@ export default async function RosterPage({
                             </button>
                           </div>
                         </form>
+                        {owner.email &&
+                        !owner.paper_only &&
+                        !owner.portal_user_id ? (
+                          <form action={resendBound}>
+                            <input
+                              type="hidden"
+                              name="owner_id"
+                              value={owner.id}
+                            />
+                            {owner.invited_at ? (
+                              <p className="small muted">
+                                Invite sent{" "}
+                                {new Date(
+                                  owner.invited_at,
+                                ).toLocaleDateString("en-US", {
+                                  dateStyle: "medium",
+                                })}
+                                . If it never arrived, send it again:
+                              </p>
+                            ) : (
+                              <p className="small muted">
+                                This owner has not been invited yet:
+                              </p>
+                            )}
+                            <div className="btn-row">
+                              <button className="btn secondary" type="submit">
+                                {owner.invited_at
+                                  ? "Resend invite"
+                                  : "Send invite"}
+                              </button>
+                            </div>
+                          </form>
+                        ) : null}
                         <form action={endOwnershipBound}>
                           <input type="hidden" name="owner_id" value={owner.id} />
                           <label>
