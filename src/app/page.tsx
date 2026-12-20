@@ -280,6 +280,71 @@ function LandingPage() {
         </div>
       </section>
 
+      {/* ============ PICTURE BAND ============ */}
+      <section className="lp-section" aria-label="Real screens from the app">
+        <h2 className="lp-h2">What DuesLedger looks like</h2>
+        <div className="lp-shots">
+          <figure className="lp-shot">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/shots/demo-home.png"
+              alt="The demo board's home screen: Palmetto Dunes' operating fund at $8,540.00, reserve fund at $20,185.00, and $1,500.00 owed by owners, each in its own card"
+              width={1800}
+              height={1200}
+              loading="lazy"
+            />
+            <figcaption>
+              Your money in two pots — and every screen reads the same
+              numbers.
+            </figcaption>
+          </figure>
+          <figure className="lp-shot">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/shots/demo-deadlines.png"
+              alt="The demo board's Florida deadlines card — budget adoption, the state annual report, SIRS due, and the milestone inspection, each with its due date and the source the date came from — beside the list of papers owners can see"
+              width={1600}
+              height={1067}
+              loading="lazy"
+            />
+            <figcaption>
+              Florida deadlines, tracked with the date each one came from.
+            </figcaption>
+          </figure>
+          <figure className="lp-shot">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/shots/records-checklist.png"
+              alt="The Florida records self-audit page: the heading 'Is your records portal actually legal?', a counter reading 0 of 18 posted, and the first records on the 18-item checklist with empty checkboxes"
+              width={1800}
+              height={1200}
+              loading="lazy"
+            />
+            <figcaption>
+              The state&rsquo;s 18 records, as a checklist you can tap
+              through.
+            </figcaption>
+          </figure>
+          <figure className="lp-shot">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/shots/demo-polls.png"
+              alt="Two polls on the demo board: 'Approve the 2027 landscaping contract?' — 3 votes yes, 2 no — and 'Paint the clubhouse blue?' — closed, 14 votes yes, 9 no"
+              width={1800}
+              height={1200}
+              loading="lazy"
+            />
+            <figcaption>
+              Polls, papers, and announcements — owners actually see them.
+            </figcaption>
+          </figure>
+        </div>
+        <p className="lp-shots-note">
+          These are real screens from the live demo — tap through it
+          yourself: <Link href="/demo">www.duesledger.com/demo</Link>
+        </p>
+      </section>
+
       {/* ============ PAIN ============ */}
       <section className="lp-section">
         <h2 className="lp-h2">Sound familiar?</h2>
@@ -586,6 +651,30 @@ function LandingPage() {
             </p>
           </div>
         </div>
+      </section>
+
+      {/* ============ EVERYTHING IN THE $39 ============ */}
+      <section className="lp-section" aria-label="Everything included in the $39 price">
+        <h2 className="lp-h2">Everything in the $39</h2>
+        <ul className="lp-check-list lp-check-list-2col">
+          <li>Dues collection</li>
+          <li>Owner payments by bank transfer or card</li>
+          <li>Owner autopay</li>
+          <li>Printed statements for owners without email</li>
+          <li>The Florida records portal + deadline calendar</li>
+          <li>Polls &amp; votes</li>
+          <li>Announcements</li>
+          <li>Questions to the board</li>
+          <li>The year-end accountant packet</li>
+          <li>Free move-in (we import your owner list)</li>
+          <li>Email support from a real person</li>
+        </ul>
+        <p>
+          <strong>
+            No add-ons. Nothing switches itself on. Everything is in the
+            $39.
+          </strong>
+        </p>
       </section>
 
       {/* ============ PRICING ============ */}

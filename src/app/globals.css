@@ -616,6 +616,50 @@ ul.problem-list {
   font-weight: 700;
 }
 
+.lp-check-list-2col {
+  columns: 2;
+  column-gap: 3rem;
+  margin-bottom: 1.1rem;
+}
+
+.lp-check-list-2col li {
+  break-inside: avoid;
+}
+
+.lp-shots {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 1.5rem 1.25rem;
+}
+
+.lp-shot {
+  margin: 0;
+  /* Grid items default to min-width: auto — the screenshot's
+     intrinsic width would force the column (and the page) wider
+     than a phone viewport. Zero it so the frame fits its column. */
+  min-width: 0;
+}
+
+.lp-shot img {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: #f4f7fa;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 10px 28px rgba(18, 53, 91, 0.14);
+}
+
+.lp-shot figcaption {
+  margin-top: 0.6rem;
+  font-size: 0.97rem;
+}
+
+.lp-shots-note {
+  margin-top: 1.25rem;
+  font-size: 1.05rem;
+}
+
 .lp-price-card {
   background: var(--navy);
   color: #fff;
@@ -745,6 +789,14 @@ ul.problem-list {
   .lp-grid-3,
   .lp-grid-2 {
     grid-template-columns: 1fr;
+  }
+
+  .lp-shots {
+    grid-template-columns: 1fr;
+  }
+
+  .lp-check-list-2col {
+    columns: 1;
   }
 
   .lp-h1 {
