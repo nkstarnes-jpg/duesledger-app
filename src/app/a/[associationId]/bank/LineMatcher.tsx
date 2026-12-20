@@ -10,6 +10,10 @@ export interface MatchCandidate {
   /** Signed contribution toward the line: payments positive (net of
    *  fee), expenses negative — the same amounts the matcher sums. */
   amount: number;
+  /** True when this candidate is outside the statement line’s
+   *  own month, so the checklist can keep it behind the earlier-months
+   *  toggle instead of making the treasurer wade through it. */
+  earlier: boolean;
 }
 
 /**
@@ -34,6 +38,12 @@ export default function LineMatcher({
   addAction: (formData: FormData) => Promise<void>;
 }) {
   const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [showEarlier, setShowEarlier] = useState(false);
+
+  const currentCandidates = candidates.filter((c) => !c.earlier);
+  const earlierCandidates = candidates.filter((c) => c.earlier);
+  const showAllDirectly = currentCandidates.length === 0;
+  const firstCandidates = showAllDirectly ? candidates : currentCandidates;
 
   const moneyIn = lineAmount > 0;
   const remaining = lineAmount - alreadyMatched;
@@ -53,6 +63,22 @@ export default function LineMatcher({
     });
   }
 
+  function renderCandidate(c: MatchCandidate) {
+    return (
+      <label key={c.id} style={{ fontWeight: 400 }}>
+        <input
+          type="checkbox"
+          name={c.kind === "payment" ? "payment_id" : "entry_id"}
+          value={c.id}
+          checked={picked.has(c.id)}
+          onChange={(e) => toggle(c.id, e.target.checked)}
+          style={{ width: "auto", marginRight: "0.5rem" }}
+        />
+        {c.label}
+      </label>
+    );
+  }
+
   return (
     <details>
       <summary>{moneyIn ? "Match payments" : "Match expenses"}</summary>
@@ -64,19 +90,29 @@ export default function LineMatcher({
       ) : (
         <form action={addAction}>
           <input type="hidden" name="line_id" value={lineId} />
-          {candidates.map((c) => (
-            <label key={c.id} style={{ fontWeight: 400 }}>
-              <input
-                type="checkbox"
-                name={c.kind === "payment" ? "payment_id" : "entry_id"}
-                value={c.id}
-                checked={picked.has(c.id)}
-                onChange={(e) => toggle(c.id, e.target.checked)}
-                style={{ width: "auto", marginRight: "0.5rem" }}
-              />
-              {c.label}
-            </label>
-          ))}
+          {firstCandidates.map(renderCandidate)}
+          {!showAllDirectly && earlierCandidates.length > 0 ? (
+            <>
+              <div className="btn-row">
+                <button
+                  className="btn secondary"
+                  type="button"
+                  aria-expanded={showEarlier}
+                  onClick={() => setShowEarlier((open) => !open)}
+                >
+                  {showEarlier
+                    ? "Hide earlier months"
+                    : `Show earlier months (${earlierCandidates.length})`}
+                </button>
+              </div>
+              {/* Keep hidden rows in the form: a tick made while they
+                  are showing still counts — and still submits — after
+                  the treasurer hides the earlier months again. */}
+              <div hidden={!showEarlier}>
+                {earlierCandidates.map(renderCandidate)}
+              </div>
+            </>
+          ) : null}
           <p className="small">
             Selected {formatMoney(Math.abs(selected))} of{" "}
             {formatMoney(Math.abs(remaining))} still to explain
