@@ -124,8 +124,8 @@ check(
     read("src/app/api/cron/autopay/route.ts").includes("CRON_SECRET") &&
     read("src/app/api/cron/autopay/route.ts").includes("runAutopayCron") &&
     read("vercel.json").includes("/api/cron/autopay") &&
-    read("src/lib/supabase/middleware.ts").includes("/api/cron/autopay"),
-  "Vercel Cron sends the bearer automatically when CRON_SECRET is set",
+    read("src/lib/supabase/middleware.ts").includes('"/api/cron/"'),
+  "Vercel Cron sends the bearer automatically when CRON_SECRET is set; middleware exempts every /api/cron/ route (autopay + email drain)",
 );
 
 check(
@@ -202,6 +202,53 @@ check(
       .replace(/id="pilot"/g, ""),
   ),
   "id=\"pilot\" is the kept internal section anchor from the sweep; no customer-facing word remains",
+);
+
+check(
+  "questions: the board page exists and the owner card carries the locked helper text verbatim",
+  existsSync(
+    join(appRoot, "src/app/a/[associationId]/questions/page.tsx"),
+  ) &&
+    existsSync(
+      join(appRoot, "src/app/a/[associationId]/questions/actions.ts"),
+    ) &&
+    read("src/app/a/[associationId]/pay/QuestionsCard.tsx").includes(
+      "Questions about dues, records, or upcoming dates. The board reviews questions together and replies by email.",
+    ),
+  "rule 3 of the locked spec — the calm framing, word for word (Nick, Dec 19 2026)",
+);
+
+check(
+  "questions: the owner door is gated on the board switch AND email readiness",
+  read("src/app/a/[associationId]/pay/page.tsx").includes(
+    "questions_enabled",
+  ) &&
+    read("src/app/a/[associationId]/pay/page.tsx").includes(
+      "emailSendingReady()",
+    ) &&
+    read("src/app/a/[associationId]/pay/QuestionsCard.tsx").includes(
+      "askOpen",
+    ),
+  "the helper text promises email replies — the door never opens before the promise is true",
+);
+
+check(
+  "questions: More links the board to Questions, and both cron routes are registered and exempt",
+  read("src/app/a/[associationId]/more/page.tsx").includes("/questions") &&
+    read("vercel.json").includes("/api/cron/email") &&
+    read("vercel.json").includes("/api/cron/autopay") &&
+    read("src/lib/supabase/middleware.ts").includes('"/api/cron/"') &&
+    existsSync(join(appRoot, "src/app/api/cron/email/route.ts")) &&
+    read("src/app/api/cron/email/route.ts").includes("CRON_SECRET"),
+  "the outbox drain runs on the same bearer pattern as autopay",
+);
+
+check(
+  "questions: the email provider is Resend behind the provider seam, keyed by env only",
+  read("src/lib/email/provider.ts").includes("api.resend.com") &&
+    read("src/lib/email/provider.ts").includes("RESEND_API_KEY") &&
+    read("src/lib/email/send.ts").includes("email_outbox"),
+  "no key in code; the drain is a no-op until RESEND_API_KEY exists",
 );
 
 const failed = results.filter((r) => !r.pass);
